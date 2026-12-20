@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licitația Supremă – 2 jucători</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --card: #1b1b2e;
+    --card2: #24243b;
+    --text: #f4f4fb;
+    --muted: #a3a3c2;
+    --p1: #ff3d7f;
+    --p2: #22d3ee;
+    --gold: #fbbf24;
+    --comun: #9ca3af;
+    --rar: #3b82f6;
+    --epic: #a855f7;
+    --legendar: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 0%, #2a1240 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, #0b2f3a 0%, transparent 50%),
+                var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+  .app { width: 100%; max-width: 560px; padding: 18px 16px 40px; }
+  h1 { font-size: 1.9rem; margin: 8px 0 4px; text-align: center; letter-spacing: -0.5px; }
+  h2 { font-size: 1.25rem; margin: 0 0 12px; }
+  .sub { text-align: center; color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 12px 14px; border-radius: 12px; border: 2px solid transparent;
+    background: var(--card2); color: var(--text); font-size: 1rem; outline: none;
+  }
+  input[type=text]:focus { border-color: #ffffff44; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .scenario {
+    background: var(--card2); border: 2px solid transparent; border-radius: 14px; padding: 12px 10px;
+    cursor: pointer; text-align: center; color: var(--text); font-size: .92rem; font-weight: 600;
+  }
+  .scenario .emo { font-size: 1.8rem; display: block; margin-bottom: 4px; }
+  .scenario.sel { border-color: var(--gold); background: #2f2a1a; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: var(--card2); border: 2px solid transparent; color: var(--text); border-radius: 999px;
+    padding: 8px 14px; cursor: pointer; font-weight: 600;
+  }
+  .chip.sel { border-color: var(--gold); }
+  button.big {
+    width: 100%; padding: 16px; font-size: 1.1rem; font-weight: 800; border: 0; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(90deg, var(--p1), #ff8a3d); color: #fff; letter-spacing: .3px;
+  }
+  button.big:disabled { opacity: .4; cursor: not-allowed; }
+  button.ghost { background: var(--card2); color: var(--text); }
+  .rules { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+  .rules b { color: var(--text); }
+
+  /* Game */
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: var(--muted); font-size: .9rem; }
+  .players { display: flex; gap: 10px; margin-bottom: 14px; }
+  .pl {
+    flex: 1; background: var(--card); border-radius: 16px; padding: 12px; border: 3px solid transparent;
+    transition: border-color .2s, transform .2s;
+  }
+  .pl .nm { font-weight: 800; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl .money { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+  .pl .pts { font-size: .8rem; color: var(--muted); }
+  .pl.p1 .nm { color: var(--p1); }
+  .pl.p2 .nm { color: var(--p2); }
+  .pl.turn.p1 { border-color: var(--p1); transform: translateY(-2px); }
+  .pl.turn.p2 { border-color: var(--p2); transform: translateY(-2px); }
+  .pl .tag { font-size: .7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #ffffff1a; display: inline-block; margin-top: 4px; visibility: hidden; }
+  .pl.lead .tag { visibility: visible; background: var(--gold); color: #000; }
+
+  .item { text-align: center; padding: 22px 18px; position: relative; overflow: hidden; }
+  .item .cat { text-transform: uppercase; font-size: .78rem; letter-spacing: 2px; color: var(--muted); }
+  .item .emo { font-size: 4.5rem; margin: 10px 0 4px; animation: pop .45s ease; }
+  .item .name { font-size: 1.35rem; font-weight: 800; }
+  .rarity { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: .8rem; color: #000; }
+  .r-comun { background: var(--comun); }
+  .r-rar { background: var(--rar); color: #fff; }
+  .r-epic { background: var(--epic); color: #fff; }
+  .r-legendar { background: linear-gradient(90deg, #f59e0b, #fde047); }
+  .r-mister { background: linear-gradient(90deg, #ec4899, #8b5cf6, #22d3ee); color: #fff; }
+  .item.glow-legendar { box-shadow: 0 0 0 2px var(--legendar), 0 0 40px #f59e0b55; }
+  .item.glow-epic { box-shadow: 0 0 0 2px var(--epic), 0 0 30px #a855f744; }
+  .item.glow-mister { box-shadow: 0 0 0 2px #ec4899, 0 0 30px #8b5cf655; }
+  @keyframes pop { 0% { transform: scale(.3) rotate(-15deg); opacity: 0 } 70% { transform: scale(1.15) } 100% { transform: scale(1) } }
+
+  .bidbox { text-align: center; }
+  .curbid { font-size: 2.6rem; font-weight: 900; color: var(--gold); line-height: 1; }
+  .curbid small { font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .who { margin: 6px 0 14px; color: var(--muted); min-height: 1.3em; }
+  .who b.p1 { color: var(--p1); } .who b.p2 { color: var(--p2); }
+  .bids { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .bids button {
+    padding: 14px 4px; border-radius: 12px; border: 0; font-weight: 800; font-size: 1rem; cursor: pointer;
+    background: var(--card2); color: var(--text);
+  }
+  .bids button:disabled { opacity: .3; cursor: not-allowed; }
+  .bids button.allin { background: linear-gradient(90deg, #ef4444, #f97316); color: #fff; font-size: .85rem; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { flex: 1; padding: 14px; border-radius: 12px; border: 0; font-weight: 800; font-size: 1rem; cursor: pointer; }
+  .btn-pass { background: #3a3a55; color: var(--text); }
+  .turnlabel { font-weight: 800; margin-bottom: 10px; font-size: 1.05rem; }
+  .turnlabel.p1 { color: var(--p1); } .turnlabel.p2 { color: var(--p2); }
+
+  .result { text-align: center; padding: 26px 18px; }
+  .result .big-emo { font-size: 4rem; }
+  .result .msg { font-size: 1.3rem; font-weight: 800; margin: 8px 0; }
+  .result .detail { color: var(--muted); margin-bottom: 16px; }
+
+  .build { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+  .build .it { background: var(--card2); border-radius: 10px; padding: 4px 8px; font-size: .8rem; display: flex; align-items: center; gap: 4px; border-left: 4px solid var(--comun); }
+  .build .it.rar { border-color: var(--rar); }
+  .build .it.epic { border-color: var(--epic); }
+  .build .it.legendar { border-color: var(--legendar); }
+  .builds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .builds h3 { margin: 0 0 8px; font-size: 1rem; }
+  .builds .p1 h3 { color: var(--p1); } .builds .p2 h3 { color: var(--p2); }
+
+  .final .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .final .col { background: var(--card2); border-radius: 14px; padding: 12px; }
+  .final .col.win { box-shadow: 0 0 0 3px var(--gold); }
+  .final .score { font-size: 2rem; font-weight: 900; }
+  .final .line { display: flex; justify-content: space-between; font-size: .85rem; padding: 4px 0; border-bottom: 1px solid #ffffff10; gap: 6px; }
+  .final .line span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crown { font-size: 3.5rem; text-align: center; }
+  .vote { display: flex; gap: 8px; margin-top: 10px; }
+  .vote button { flex: 1; padding: 12px; border-radius: 12px; border: 0; font-weight: 800; cursor: pointer; color: #fff; }
+  .tally { text-align: center; color: var(--muted); font-size: .9rem; margin-top: 10px; }
+
+  .hidden { display: none !important; }
+  .confetti { position: fixed; top: -20px; font-size: 1.4rem; pointer-events: none; animation: fall linear forwards; z-index: 50; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  .progress { height: 6px; background: var(--card2); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+  .progress div { height: 100%; background: linear-gradient(90deg, var(--p1), var(--p2)); transition: width .3s; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ECRAN START -->
+  <section id="screen-setup">
+    <h1>🔨 Licitația Supremă</h1>
+    <p class="sub">Licitați pe obiecte și construiți cel mai tare… orice! 2 jucători, un singur telefon.</p>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>Jucătorul 1</label>
+          <input type="text" id="name1" placeholder="Nume" maxlength="14" value="Jucător 1">
+        </div>
+        <div>
+          <label>Jucătorul 2</label>
+          <input type="text" id="name2" placeholder="Nume" maxlength="14" value="Jucător 2">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Ce construim?</h2>
+      <div class="scenarios" id="scenarios"></div>
+    </div>
+
+    <div class="card">
+      <h2>Buget de start</h2>
+      <div class="opts" id="budgets"></div>
+      <h2 style="margin-top:16px">Runde</h2>
+      <div class="opts" id="roundsOpts"></div>
+    </div>
+
+    <button class="big" id="startBtn">Începe licitația! 🚀</button>
+
+    <div class="card rules" style="margin-top:14px">
+      <b>Cum se joacă:</b><br>
+      • Fiecare rundă apare un obiect cu o raritate: <b>Comun (1p)</b>, <b>Rar (3p)</b>, <b>Epic (6p)</b>, <b>Legendar (10p)</b>.<br>
+      • Pe rând, licitați mai mult sau dați <b>Pas</b>. Când unul dă pas, celălalt câștigă obiectul și plătește suma.<br>
+      • Dacă amândoi dau pas fără nicio ofertă, obiectul se pierde. 🗑️<br>
+      • 🎁 <b>Cutia misterioasă</b> poate fi Legendară… sau un gunoi. Riști?<br>
+      • Banii rămași valorează <b>1 punct la fiecare 20 💰</b>.<br>
+      • La final se compară construcțiile. Cine are mai multe puncte câștigă — iar prietenii pot vota cine a construit mai frumos!
+    </div>
+  </section>
+
+  <!-- ECRAN JOC -->
+  <section id="screen-game" class="hidden">
+    <div class="topbar">
+      <span id="scenarioTitle"></span>
+      <span id="roundLabel"></span>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+
+    <div class="players">
+      <div class="pl p1" id="pl1"><div class="nm" id="pn1"></div><div class="money" id="pm1"></div><div class="pts" id="pp1"></div><span class="tag">CONDUCE</span></div>
+      <div class="pl p2" id="pl2"><div class="nm" id="pn2"></div><div class="money" id="pm2"></div><div class="pts" id="pp2"></div><span class="tag">CONDUCE</span></div>
+    </div>
+
+    <div class="card item" id="itemCard">
+      <div class="cat" id="itemCat"></div>
+      <div class="emo" id="itemEmo"></div>
+      <div class="name" id="itemName"></div>
+      <span class="rarity" id="itemRarity"></span>
+    </div>
+
+    <div class="card bidbox" id="bidBox">
+      <div class="curbid"><span id="curBid">0</span> <small>💰</small></div>
+      <div class="who" id="whoLeads"></div>
+      <div class="turnlabel" id="turnLabel"></div>
+      <div class="bids">
+        <button data-inc="5">+5</button>
+        <button data-inc="10">+10</button>
+        <button data-inc="25">+25</button>
+        <button data-inc="all" class="allin">ALL IN</button>
+      </div>
+      <div class="actions">
+        <button class="btn-pass" id="passBtn">Pas ✋</button>
+      </div>
+    </div>
+
+    <div class="card result hidden" id="resultBox">
+      <div class="big-emo" id="resEmo"></div>
+      <div class="msg" id="resMsg"></div>
+      <div class="detail" id="resDetail"></div>
+      <button class="big" id="nextBtn">Următorul obiect ➡️</button>
+    </div>
+
+    <div class="card">
+      <div class="builds">
+        <div class="p1"><h3 id="bn1"></h3><div class="build" id="build1"></div></div>
+        <div class="p2"><h3 id="bn2"></h3><div class="build" id="build2"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ECRAN FINAL -->
+  <section id="screen-final" class="hidden final">
+    <div class="crown" id="finalCrown">👑</div>
+    <h1 id="finalTitle"></h1>
+    <p class="sub" id="finalSub"></p>
+    <div class="card">
+      <div class="vs">
+        <div class="col" id="fc1"></div>
+        <div class="col" id="fc2"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🗳️ Votul publicului</h2>
+      <p class="rules" style="margin-top:0">Arătați construcțiile prietenilor (sau în comentarii 😉). Cine a construit mai bine?</p>
+      <div class="vote">
+        <button id="vote1" style="background:var(--p1)"></button>
+        <button id="vote2" style="background:#0891b2"></button>
+      </div>
+      <div class="tally" id="tally"></div>
+    </div>
+    <div class="row">
+      <button class="big" id="againBtn">Revanșă 🔁</button>
+      <button class="big ghost" id="menuBtn">Alt scenariu</button>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---------- DATE ----------
+// Fiecare categorie: [comun, rar, epic, legendar] -> [emoji, nume]
+const SCENARIOS = {
+  garaj: {
+    title: "Cel mai tare garaj", emo: "🚗",
+    cats: {
+      "Mașina principală": [["🚙","Dacia Logan 2008"],["🚗","Sedan sport nemțesc"],["🏎️","Supercar italian roșu"],["🚀","Hypercar electric de 2000 CP"]],
+      "A doua roată": [["🚲","Bicicletă de la bunica"],["🛵","Scuter retro"],["🏍️","Motocicletă sport"],["🛩️","Avion personal în garaj"]],
+      "Podeaua": [["🟫","Beton crăpat"],["⬛","Gresie neagră"],["🏁","Podea în carouri de curse"],["💡","Podea cu LED-uri RGB"]],
+      "Iluminat": [["💡","Un bec chior"],["🔦","Spoturi LED"],["🌈","Neoane colorate"],["✨","Plafon hexagonal LED"]],
+      "Unelte": [["🔧","O cheie franceză"],["🧰","Trusă completă"],["🛠️","Atelier profesional"],["🤖","Braț robotic de service"]],
+      "Zona de chill": [["🪑","Un scaun de plastic"],["🛋️","Canapea din piele"],["🎱","Masă de biliard"],["🍸","Bar cu barman"]],
+      "Gadget": [["📻","Radio vechi"],["📺","Televizor 75\""],["🕹️","Simulator de curse"],["🚘","Platformă rotativă pentru mașină"]],
+      "Extra": [["🐈","Pisica vecinului"],["🐕","Un câine de pază"],["🧑‍🔧","Mecanic personal"],["🏆","Trofeu de Formula 1"]],
+    }
+  },
+  camera: {
+    title: "Cea mai bună cameră", emo: "🛏️",
+    cats: {
+      "Patul": [["🛏️","Saltea pe jos"],["🛌","Pat dublu comod"],["🏰","Pat cu baldachin"],["☁️","Pat plutitor magnetic"]],
+      "Biroul": [["🪵","Masă de bucătărie"],["🖥️","Birou de gaming"],["🪑","Birou electric reglabil"],["🛸","Stație de comandă futuristă"]],
+      "Iluminat": [["💡","Lustra de la bunica"],["🌙","Lampă de veghe"],["🌈","Bandă LED RGB"],["🌌","Tavan cu cer înstelat"]],
+      "Tech": [["📱","Telefon crăpat"],["💻","Laptop nou"],["🎮","Consolă next-gen"],["🥽","Setup complet VR"]],
+      "Decor": [["🪴","O plantă pe moarte"],["🖼️","Postere fain"],["🧸","Colecție de plușuri"],["🐠","Acvariu cât peretele"]],
+      "Animal de companie": [["🐟","Un peștișor"],["🐹","Un hamster"],["🐶","Un golden retriever"],["🐼","Un panda (nu întreba)"]],
+      "Scaunul": [["🪑","Taburet"],["💺","Scaun de gaming"],["🛋️","Fotoliu puf uriaș"],["👑","Tron de aur"]],
+      "Extra": [["🧦","Un sertar de șosete"],["🎤","Mini-studio de înregistrare"],["🍿","Colț de cinema"],["🛝","Tobogan spre bucătărie"]],
+    }
+  },
+  vacanta: {
+    title: "Cea mai bună vacanță", emo: "✈️",
+    cats: {
+      "Destinația": [["🏕️","Curtea vecinului"],["🏖️","Litoralul românesc"],["🗼","O capitală europeană"],["🏝️","Insulă privată în Maldive"]],
+      "Cazarea": [["⛺","Cort găurit"],["🏨","Hotel de 4 stele"],["🏡","Vilă cu piscină"],["🛖","Bungalow pe apă"]],
+      "Transportul": [["🚌","Autocar 20 de ore"],["🚆","Tren de noapte"],["✈️","Business class"],["🛩️","Avion privat"]],
+      "Activitatea": [["🚶","Plimbare prin parc"],["🤿","Snorkeling"],["🪂","Parapantă"],["🐬","Înot cu delfinii"]],
+      "Mâncarea": [["🥪","Sandvișuri de acasă"],["🍕","Pizza locală"],["🦞","Fructe de mare"],["👨‍🍳","Bucătar privat"]],
+      "Compania": [["😴","Colegul care sforăie"],["👯","Cel mai bun prieten"],["👨‍👩‍👧","Toată gașca"],["⭐","Un influencer celebru"]],
+      "Bagajul": [["🎒","Un rucsac"],["🧳","Valiză nouă"],["👜","Bagaj de designer"],["💳","Card fără limită"]],
+      "Extra": [["🦟","Țânțari gratis"],["📸","Fotograf personal"],["🛥️","Iaht închiriat"],["🌅","Apus privat cu artificii"]],
+    }
+  },
+  petrecere: {
+    title: "Cea mai tare petrecere", emo: "🎉",
+    cats: {
+      "Locația": [["🏠","Sufrageria"],["🏡","Curtea cu grătar"],["🏢","Rooftop în oraș"],["🏰","Un castel"]],
+      "Muzica": [["📱","Playlist de pe telefon"],["🔊","Boxă JBL mare"],["🎧","DJ adevărat"],["🎤","Concert live surpriză"]],
+      "Mâncarea": [["🍟","Chipsuri"],["🍔","Burgeri la grătar"],["🍣","Sushi bar"],["🍫","Fântână de ciocolată"]],
+      "Băuturile": [["🥤","Suc la 2 litri"],["🧃","Limonadă de casă"],["🍹","Bar de mocktailuri"],["🫧","Mașină de spumă"]],
+      "Invitat surpriză": [["👵","Tanti de la etajul 3"],["🤡","Un clovn"],["🧙","Un magician"],["🌟","Vedeta ta preferată"]],
+      "Decorul": [["🎈","Câteva baloane"],["🎊","Ghirlande și confetti"],["🪩","Glob disco uriaș"],["🎆","Artificii"]],
+      "Activitatea": [["🃏","Un pachet de cărți"],["🎤","Karaoke"],["🏊","Pool party"],["🎢","Montagne russe în curte"]],
+      "Tortul": [["🧁","O brioșă"],["🍰","Tort de ciocolată"],["🎂","Tort pe 5 etaje"],["🍦","Tort-înghețată cât tine"]],
+    }
+  },
+  gaming: {
+    title: "Cel mai bun setup de gaming", emo: "🎮",
+    cats: {
+      "Ecranul": [["📺","Televizor cu tub"],["🖥️","Monitor 144Hz"],["🖥️","Ultrawide curbat"],["🎦","Trei monitoare OLED"]],
+      "PC-ul": [["🧮","Laptop de birou"],["💻","PC de gaming mediu"],["⚙️","PC cu răcire pe apă"],["🧊","PC de top transparent"]],
+      "Scaunul": [["🪑","Scaun de bucătărie"],["💺","Scaun de gaming"],["🛋️","Scaun ergonomic premium"],["🛸","Cockpit de simulator"]],
+      "Periferice": [["🖱️","Mouse cu fir"],["⌨️","Tastatură mecanică"],["🎧","Căști wireless"],["🧤","Set complet pro-player"]],
+      "Iluminat": [["💡","Bec alb"],["🌈","LED RGB"],["🟣","Panouri hexagonale"],["🌌","Cameră full sincronizată"]],
+      "Gustări": [["🍞","Pâine goală"],["🍕","Pizza rece"],["🥤","Frigider mini cu băuturi"],["🍔","Livrare nelimitată"]],
+      "Internetul": [["🐌","Wi-Fi de la vecin"],["📶","Fibră 300 Mbps"],["⚡","Fibră 1 Gbps"],["🛰️","Ping 1 ms"]],
+      "Extra": [["🐈","Pisica pe tastatură"],["🎙️","Microfon de streaming"],["🏆","Trofeu de turneu"],["👾","Arcadă retro originală"]],
+    }
+  },
+  casa: {
+    title: "Casa de vis", emo: "🏠",
+    cats: {
+      "Locația": [["🏙️","Lângă un șantier"],["🌳","Cartier liniștit"],["⛰️","La munte cu priveliște"],["🌊","Pe o faleză la ocean"]],
+      "Piscina": [["🪣","Un lighean"],["🏊","Piscină gonflabilă mare"],["💧","Piscină infinită"],["🐬","Piscină cu delfin"]],
+      "Bucătăria": [["🍳","Un aragaz cu 2 ochiuri"],["🍽️","Bucătărie modernă"],["👨‍🍳","Bucătărie de restaurant"],["🤖","Bucătar robot"]],
+      "Dormitorul": [["🛏️","Pat de o persoană"],["🛌","Dormitor matrimonial"],["🌇","Dormitor cu vedere panoramică"],["🪐","Dormitor cu tavan de sticlă"]],
+      "Grădina": [["🌾","Iarbă uscată"],["🌷","Grădină cu flori"],["🌴","Grădină tropicală"],["🎡","Parc de distracții privat"]],
+      "Camera secretă": [["🧹","Debara"],["📚","Bibliotecă ascunsă"],["🎬","Cinema privat"],["💎","Seif cu comori"]],
+      "Garajul": [["🚲","Loc de bicicletă"],["🚗","Garaj dublu"],["🏎️","Garaj cu supercar"],["🚁","Heliport pe acoperiș"]],
+      "Extra": [["🦆","O rață în curte"],["🧖","Saună"],["🛝","Tobogan în piscină"],["🦒","Mini-zoo privat"]],
+    }
+  },
+};
+
+const RAR = [
+  { key: "comun", label: "Comun", pts: 1 },
+  { key: "rar", label: "Rar", pts: 3 },
+  { key: "epic", label: "Epic", pts: 6 },
+  { key: "legendar", label: "Legendar", pts: 10 },
+];
+const JUNK = [["🗑️","Un sac de gunoi"],["🧦","O șosetă desperecheată"],["🥔","Un cartof"],["🪨","O piatră foarte banală"]];
+const BUDGETS = [100, 200, 500];
+const ROUNDS = [6, 8, 10];
+const MIN_OPEN = 5;
+
+// ---------- STARE ----------
+let cfg = { scenario: "garaj", budget: 100, rounds: 8 };
+let G = null;
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- SETUP UI ----------
+function renderSetup() {
+  const sc = $("scenarios"); sc.innerHTML = "";
+  const all = { ...SCENARIOS, random: { title: "Surpriză!", emo: "🎲" } };
+  for (const [k, s] of Object.entries(all)) {
+    const b = document.createElement("button");
+    b.className = "scenario" + (cfg.scenario === k ? " sel" : "");
+    b.innerHTML = `<span class="emo">${s.emo}</span>${s.title}`;
+    b.onclick = () => { cfg.scenario = k; renderSetup(); };
+    sc.appendChild(b);
+  }
+  chips("budgets", BUDGETS, "budget", (v) => v + " 💰");
+  chips("roundsOpts", ROUNDS, "rounds", (v) => v + " obiecte");
+}
+function chips(id, vals, key, fmt) {
+  const el = $(id); el.innerHTML = "";
+  vals.forEach((v) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (cfg[key] === v ? " sel" : "");
+    b.textContent = fmt(v);
+    b.onclick = () => { cfg[key] = v; renderSetup(); };
+    el.appendChild(b);
+  });
+}
+
+function show(id) {
+  ["screen-setup", "screen-game", "screen-final"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+  window.scrollTo(0, 0);
+}
+
+// ---------- LOGICA ----------
+function rollRarity() {
+  const r = Math.random();
+  if (r < 0.40) return 0;
+  if (r < 0.70) return 1;
+  if (r < 0.90) return 2;
+  return 3;
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function buildItems(scKey, n) {
+  const sc = SCENARIOS[scKey];
+  const cats = Object.keys(sc.cats);
+  let order = shuffle([...cats]);
+  while (order.length < n) order = order.concat(shuffle([...cats]));
+  order = order.slice(0, n);
+  const items = order.map((cat) => {
+    const ri = rollRarity();
+    const [emo, name] = sc.cats[cat][ri];
+    return { cat, emo, name, r: ri, mystery: false };
+  });
+  // 1-2 cutii misterioase
+  const nm = n >= 8 ? 2 : 1;
+  shuffle([...Array(n).keys()]).slice(0, nm).forEach((i) => {
+    items[i].mystery = true;
+    // conținut ascuns: 50% legendar, 50% gunoi
+    if (Math.random() < 0.5) {
+      const ri = 3; const [emo, name] = sc.cats[items[i].cat][ri];
+      items[i].hidden = { emo, name, r: ri, pts: 10 };
+    } else {
+      const [emo, name] = JUNK[Math.floor(Math.random() * JUNK.length)];
+      items[i].hidden = { emo, name, r: 0, pts: 0 };
+    }
+  });
+  return items;
+}
+
+function startGame() {
+  const scKey = cfg.scenario === "random" ? shuffle(Object.keys(SCENARIOS))[0] : cfg.scenario;
+  const n1 = $("name1").value.trim() || "Jucător 1";
+  const n2 = $("name2").value.trim() || "Jucător 2";
+  G = {
+    scKey,
+    players: [
+      { name: n1, money: cfg.budget, items: [] },
+      { name: n2, money: cfg.budget, items: [] },
+    ],
+    items: buildItems(scKey, cfg.rounds),
+    round: 0,
+    starter: Math.random() < 0.5 ? 0 : 1,
+  };
+  show("screen-game");
+  startRound();
+}
+
+function startRound() {
+  const it = G.items[G.round];
+  G.bid = 0; G.leader = null; G.passes = 0;
+  G.turn = (G.starter + G.round) % 2;
+  $("resultBox").classList.add("hidden");
+  $("bidBox").classList.remove("hidden");
+
+  const sc = SCENARIOS[G.scKey];
+  $("scenarioTitle").textContent = `${sc.emo} ${sc.title}`;
+  $("roundLabel").textContent = `Obiect ${G.round + 1} / ${G.items.length}`;
+  $("progressBar").style.width = `${(G.round / G.items.length) * 100}%`;
+
+  const card = $("itemCard");
+  card.className = "card item";
+  $("itemCat").textContent = it.cat;
+  const emoEl = $("itemEmo");
+  emoEl.style.animation = "none"; void emoEl.offsetWidth; emoEl.style.animation = "";
+  if (it.mystery) {
+    emoEl.textContent = "🎁";
+    $("itemName").textContent = "Cutie misterioasă";
+    $("itemRarity").className = "rarity r-mister";
+    $("itemRarity").textContent = "??? Legendar sau gunoi";
+    card.classList.add("glow-mister");
+  } else {
+    const R = RAR[it.r];
+    emoEl.textContent = it.emo;
+    $("itemName").textContent = it.name;
+    $("itemRarity").className = "rarity r-" + R.key;
+    $("itemRarity").textContent = `${R.label} · ${R.pts}p`;
+    if (it.r >= 2) card.classList.add("glow-" + R.key);
+  }
+  // dacă niciun jucător nu-și permite deschiderea, obiectul se pierde
+  if (G.players.every((p) => p.money < MIN_OPEN)) { endRound(null); return; }
+  render();
+}
+
+function minNext() { return G.bid === 0 ? MIN_OPEN : G.bid + 5; }
+
+function render() {
+  G.players.forEach((p, i) => {
+    $("pn" + (i + 1)).textContent = p.name;
+    $("pm" + (i + 1)).textContent = p.money + " 💰";
+    $("pp" + (i + 1)).textContent = `${scoreItems(p)} puncte · ${p.items.length} obiecte`;
+    $("pl" + (i + 1)).classList.toggle("turn", G.turn === i && !$("bidBox").classList.contains("hidden"));
+    $("pl" + (i + 1)).classList.toggle("lead", G.leader === i);
+    $("bn" + (i + 1)).textContent = p.name;
+    const b = $("build" + (i + 1));
+    b.innerHTML = p.items.length ? "" : `<span class="pts">Nimic încă…</span>`;
+    p.items.forEach((x) => {
+      const d = document.createElement("div");
+      d.className = "it " + RAR[x.r].key;
+      d.title = `${x.cat}: ${x.name} (${x.pts}p, plătit ${x.price})`;
+      d.textContent = `${x.emo} ${x.name}`;
+      b.appendChild(d);
+    });
+  });
+  $("curBid").textContent = G.bid;
+  if (G.leader === null) {
+    $("whoLeads").innerHTML = `Nicio ofertă încă · minim ${MIN_OPEN} 💰`;
+  } else {
+    const L = G.players[G.leader];
+    $("whoLeads").innerHTML = `Conduce <b class="p${G.leader + 1}">${esc(L.name)}</b>`;
+  }
+  const P = G.players[G.turn];
+  const tl = $("turnLabel");
+  tl.className = "turnlabel p" + (G.turn + 1);
+  tl.textContent = `Rândul lui ${P.name}`;
+  const mn = minNext();
+  document.querySelectorAll(".bids button").forEach((b) => {
+    const inc = b.dataset.inc;
+    let target = inc === "all" ? P.money : (G.bid === 0 ? Math.max(MIN_OPEN, +inc) : G.bid + +inc);
+    b.disabled = target < mn || target > P.money;
+    if (inc !== "all") b.textContent = G.bid === 0 ? `${target}` : `+${inc}`;
+    else b.textContent = `ALL IN (${P.money})`;
+  });
+  $("passBtn").textContent = G.leader === null ? "Pas ✋" : `Pas – las la ${G.players[G.leader].name}`;
+}
+
+function bid(inc) {
+  const P = G.players[G.turn];
+  const target = inc === "all" ? P.money : (G.bid === 0 ? Math.max(MIN_OPEN, +inc) : G.bid + +inc);
+  if (target < minNext() || target > P.money) return;
+  G.bid = target; G.leader = G.turn; G.passes = 0;
+  const other = 1 - G.turn;
+  // dacă adversarul nu poate supralicita, câștigă automat
+  if (G.players[other].money < minNext()) { endRound(G.leader); return; }
+  G.turn = other;
+  render();
+}
+
+function pass() {
+  if (G.leader !== null) { endRound(G.leader); return; }
+  G.passes++;
+  const other = 1 - G.turn;
+  if (G.passes >= 2 || G.players[other].money < MIN_OPEN) { endRound(null); return; }
+  G.turn = other;
+  render();
+}
+
+function endRound(winner) {
+  const it = G.items[G.round];
+  $("bidBox").classList.add("hidden");
+  $("resultBox").classList.remove("hidden");
+  let emo, name, r, pts;
+  if (it.mystery) ({ emo, name, r, pts } = it.hidden);
+  else { emo = it.emo; name = it.name; r = it.r; pts = RAR[it.r].pts; }
+
+  if (winner === null) {
+    $("resEmo").textContent = "🗑️";
+    $("resMsg").textContent = "Nimeni nu l-a vrut!";
+    $("resDetail").textContent = it.mystery ? `În cutie era: ${emo} ${name}` : "Obiectul s-a pierdut.";
+  } else {
+    const P = G.players[winner];
+    P.money -= G.bid;
+    P.items.push({ cat: it.cat, emo, name, r, pts, price: G.bid });
+    $("resEmo").textContent = emo;
+    $("resMsg").innerHTML = `<span style="color:var(--p${winner + 1})">${esc(P.name)}</span> câștigă!`;
+    let d = `${name} pentru ${G.bid} 💰 · +${pts}p`;
+    if (it.mystery) d = (pts > 0 ? "🤑 JACKPOT! " : "😂 Țeapă! ") + `Cutia conținea: ${name} · +${pts}p (plătit ${G.bid} 💰)`;
+    $("resDetail").textContent = d;
+    if (pts >= 10) confetti();
+  }
+  $("nextBtn").textContent = G.round + 1 >= G.items.length ? "Vezi rezultatul 🏆" : "Următorul obiect ➡️";
+  render();
+}
+
+function next() {
+  G.round++;
+  if (G.round >= G.items.length) finish();
+  else startRound();
+}
+
+function scoreItems(p) { return p.items.reduce((s, x) => s + x.pts, 0); }
+function bonus(p) { return Math.floor(p.money / 20); }
+function total(p) { return scoreItems(p) + bonus(p); }
+
+function finish() {
+  $("progressBar").style.width = "100%";
+  const [a, b] = G.players;
+  const ta = total(a), tb = total(b);
+  const sc = SCENARIOS[G.scKey];
+  let w = ta === tb ? null : (ta > tb ? 0 : 1);
+  if (w === null) {
+    $("finalCrown").textContent = "🤝";
+    $("finalTitle").textContent = "Egalitate!";
+    $("finalSub").textContent = `Amândoi aveți ${ta} puncte. Decide votul publicului!`;
+  } else {
+    $("finalCrown").textContent = "👑";
+    $("finalTitle").innerHTML = `<span style="color:var(--p${w + 1})">${esc(G.players[w].name)}</span> câștigă!`;
+    $("finalSub").textContent = `${sc.emo} ${sc.title}: ${Math.max(ta, tb)} – ${Math.min(ta, tb)} puncte`;
+    confetti();
+  }
+  G.players.forEach((p, i) => {
+    const col = $("fc" + (i + 1));
+    col.className = "col" + (w === i ? " win" : "");
+    const lines = p.items.map((x) => `<div class="line"><span>${x.emo} ${esc(x.name)}</span><span>${x.pts}p</span></div>`).join("");
+    col.innerHTML = `
+      <div style="font-weight:800;color:var(--p${i + 1})">${esc(p.name)}</div>
+      <div class="score">${total(p)}<small style="font-size:.9rem;color:var(--muted)"> p</small></div>
+      ${lines || '<div class="pts">Niciun obiect 😅</div>'}
+      <div class="line"><span>💰 Bani rămași (${p.money})</span><span>${bonus(p)}p</span></div>`;
+  });
+  $("vote1").textContent = `Vot ${G.players[0].name}`;
+  $("vote2").textContent = `Vot ${G.players[1].name}`;
+  G.votes = [0, 0];
+  renderTally();
+  show("screen-final");
+}
+
+function renderTally() {
+  const v = G.votes;
+  $("tally").textContent = v[0] + v[1] === 0 ? "Niciun vot încă" :
+    `${G.players[0].name}: ${v[0]} vot(uri) · ${G.players[1].name}: ${v[1]} vot(uri)`;
+}
+
+function confetti() {
+  const set = ["🎉", "✨", "💰", "⭐", "🎊"];
+  for (let i = 0; i < 30; i++) {
+    const s = document.createElement("div");
+    s.className = "confetti";
+    s.textContent = set[i % set.length];
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.animationDuration = 1.5 + Math.random() * 2 + "s";
+    s.style.animationDelay = Math.random() * 0.5 + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 4500);
+  }
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ---------- EVENIMENTE ----------
+$("startBtn").onclick = startGame;
+document.querySelectorAll(".bids button").forEach((b) => (b.onclick = () => bid(b.dataset.inc)));
+$("passBtn").onclick = pass;
+$("nextBtn").onclick = next;
+$("vote1").onclick = () => { G.votes[0]++; renderTally(); };
+$("vote2").onclick = () => { G.votes[1]++; renderTally(); };
+$("againBtn").onclick = startGame;
+$("menuBtn").onclick = () => show("screen-setup");
+
+renderSetup();
+</script>
+</body>
+</html>
