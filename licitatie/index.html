@@ -66,6 +66,17 @@
   svg.scene { width: 100%; height: auto; display: block; border-radius: 12px; background: #000; }
   svg.scene .new { animation: drop .7s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
   @keyframes drop { 0% { transform: scale(0) translateY(-40px); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  svg.scene .upg { animation: upg 2.2s ease forwards; }
+  svg.scene .upg .flash { animation: flash .6s ease forwards; }
+  svg.scene .morph { animation: morph .9s ease; }
+  @keyframes upg { 0% { opacity: 0 } 10% { opacity: 1 } 75% { opacity: 1 } 100% { opacity: 0 } }
+  @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
+  @keyframes morph { 0% { filter: brightness(2.2) blur(3px) } 100% { filter: none } }
+  .ba { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 8px; align-items: center; }
+  .before { position: relative; text-align: center; }
+  .before span { display: block; font-size: .75rem; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+  .before .arrow { font-size: 1.6rem; color: var(--gold); margin-top: 6px; }
+  .before .after { color: var(--gold); }
   svg.scene .tw { animation: tw 1.6s ease-in-out infinite alternate; }
   @keyframes tw { from { opacity: .2 } to { opacity: 1 } }
 
@@ -175,7 +186,7 @@
           <b>Cum se joacă:</b><br>
           • Fiecare rundă apare un obiect: <b>Comun (1p)</b>, <b>Rar (3p)</b>, <b>Epic (6p)</b>, <b>Legendar (10p)</b>.<br>
           • Pe rând, licitați mai mult sau dați <b>Pas</b>. Când unul dă pas, celălalt câștigă obiectul și plătește.<br>
-          • Fiecare obiect câștigat apare în <b>imaginea ta</b> — cu cât ai mai multe puncte, cu atât construcția arată mai bine. ✨<br>
+          • Fiecare obiect câștigat apare în <b>imaginea ta</b> și o face să urce de nivel: de la <b>Dărăpănat 🥲</b> la <b>De vis 🤩</b> — pereți, podea, lumini, totul se transformă! ✨<br>
           • 🎁 <b>Cutia misterioasă</b> poate fi Legendară… sau un gunoi.<br>
           • Banii rămași: <b>1 punct la fiecare 20 💰</b>. La final, prietenii votează cine a construit mai frumos!
         </div>
@@ -322,149 +333,280 @@ const SCENARIOS = {
 };
 
 // ---------- SCENE (imagini) ----------
-// slot: [x, y, mărime] în viewBox 400x250
-const SCENE = {
-  garaj: { kind: "in", wall: ["#5f5f5f", "#262a40"], floor: ["#7c7c7c", "#3a3f55"], floorCat: "Podeaua", lightCat: "Iluminat", deco: "garage",
-    slots: { "Mașina principală": [165,200,74], "A doua roată": [310,205,48], "Podeaua": [375,236,18], "Iluminat": [200,20,22], "Unelte": [48,95,38], "Zona de chill": [350,140,40], "Gadget": [200,92,34], "Extra": [60,208,36] } },
-  camera: { kind: "in", wall: ["#9c9488", "#f3c4d8"], floor: ["#6e604f", "#c08a5b"], lightCat: "Iluminat", deco: "room",
-    slots: { "Patul": [115,203,72], "Biroul": [290,178,54], "Iluminat": [200,20,22], "Tech": [290,132,30], "Decor": [210,85,40], "Animal de companie": [190,232,30], "Scaunul": [355,213,40], "Extra": [40,205,34] } },
-  vacanta: { kind: "out", sky: ["#8f99a3", "#38bdf8"], ground: ["#a99d84", "#fde68a"], deco: "beach",
-    slots: { "Destinația": [330,92,48], "Cazarea": [85,150,54], "Transportul": [255,38,38], "Activitatea": [200,138,36], "Mâncarea": [150,220,34], "Compania": [255,212,40], "Bagajul": [55,225,32], "Extra": [355,200,40] } },
-  petrecere: { kind: "in", wall: ["#57534e", "#2e1065"], floor: ["#44403c", "#1e1b4b"], lightCat: "Decorul", deco: "party",
-    slots: { "Locația": [200,88,58], "Muzica": [58,168,46], "Mâncarea": [128,215,36], "Băuturile": [275,215,34], "Invitat surpriză": [338,178,48], "Decorul": [200,22,24], "Activitatea": [330,92,36], "Tortul": [200,205,46] } },
-  gaming: { kind: "in", wall: ["#4b5563", "#111827"], floor: ["#3f3f46", "#1f2937"], lightCat: "Iluminat", deco: "gaming",
-    slots: { "Ecranul": [200,100,62], "PC-ul": [305,140,42], "Scaunul": [200,218,52], "Periferice": [200,156,28], "Iluminat": [200,20,22], "Gustări": [82,198,34], "Internetul": [350,58,30], "Extra": [60,120,34] } },
-  casa: { kind: "out", sky: ["#94a3b8", "#60a5fa"], ground: ["#a8a29e", "#4ade80"], deco: "house",
-    slots: { "Locația": [345,52,40], "Piscina": [305,212,50], "Bucătăria": [172,112,24], "Dormitorul": [228,112,24], "Grădina": [70,205,46], "Camera secretă": [130,228,28], "Garajul": [70,140,40], "Extra": [205,226,32] } },
+// Fiecare scenă are 5 niveluri (0 = dărăpănat … 4 = de vis). Fiecare obiect câștigat
+// ridică "scorul de upgrade", iar la fiecare nivel nou TOATĂ imaginea de bază se schimbă.
+// slot: [x, y, mărime] în viewBox 400x250 — unde apare obiectul câștigat
+const SLOTS = {
+  garaj: { "Mașina principală": [165,205,70], "A doua roată": [312,208,46], "Podeaua": [375,238,18], "Iluminat": [200,24,20], "Unelte": [48,98,36], "Zona de chill": [352,140,38], "Gadget": [200,95,32], "Extra": [62,210,34] },
+  camera: { "Patul": [115,203,70], "Biroul": [292,180,52], "Iluminat": [200,24,20], "Tech": [292,136,28], "Decor": [215,82,38], "Animal de companie": [190,233,28], "Scaunul": [356,214,38], "Extra": [40,206,32] },
+  vacanta: { "Destinația": [332,92,46], "Cazarea": [95,152,50], "Transportul": [255,40,36], "Activitatea": [205,140,34], "Mâncarea": [150,222,32], "Compania": [258,214,38], "Bagajul": [52,228,30], "Extra": [356,206,38] },
+  petrecere: { "Locația": [200,92,54], "Muzica": [52,170,44], "Mâncarea": [130,206,32], "Băuturile": [270,206,32], "Invitat surpriză": [342,182,46], "Decorul": [290,30,24], "Activitatea": [335,96,34], "Tortul": [200,198,42] },
+  gaming: { "Ecranul": [200,102,60], "PC-ul": [306,142,40], "Scaunul": [200,220,50], "Periferice": [200,157,26], "Iluminat": [200,22,20], "Gustări": [80,200,32], "Internetul": [352,58,28], "Extra": [58,124,32] },
+  casa: { "Locația": [348,50,38], "Piscina": [318,215,46], "Bucătăria": [70,90,28], "Dormitorul": [348,118,28], "Grădina": [62,210,42], "Camera secretă": [128,230,26], "Garajul": [40,150,36], "Extra": [205,232,30] },
 };
 const RCOL = ["#9ca3af", "#3b82f6", "#a855f7", "#f59e0b"];
+const LEVELS = ["Dărăpănat 🥲", "Modest 😐", "Decent 👍", "Tare 🔥", "De vis 🤩"];
+const TIER_AT = [0, 3, 9, 17, 28];
 const EMOJI_FONT = `font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif"`;
 
 function hex(c) { return [1,3,5].map((i) => parseInt(c.slice(i, i + 2), 16)); }
 function mix(a, b, t) { const A = hex(a), B = hex(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
-function emo(x, y, s, e, cls = "") { return `<text class="${cls}" x="${x}" y="${y}" font-size="${s}" text-anchor="middle" dominant-baseline="central" ${EMOJI_FONT}>${e}</text>`; }
-
-function quality(items) { return Math.min(1, items.reduce((s, x) => s + x.pts, 0) / 36); }
-function levelName(q) { return q < .12 ? "Dărăpănat 🥲" : q < .3 ? "Modest 😐" : q < .55 ? "Decent 👍" : q < .8 ? "Tare 🔥" : "De vis 🤩"; }
-
-function decoSvg(type, q) {
-  const s = [];
-  if (type === "garage") {
-    s.push(`<rect x="115" y="32" width="170" height="133" fill="${mix("#555555", "#3b4160", q)}" stroke="#00000055" stroke-width="3"/>`);
-    for (let y = 46; y < 165; y += 14) s.push(`<line x1="117" x2="283" y1="${y}" y2="${y}" stroke="#00000040" stroke-width="2"/>`);
-    if (q > .35) s.push(`<rect x="10" y="60" width="76" height="70" rx="4" fill="#00000030" stroke="#ffffff20"/>`);
-    if (q > .6) s.push(`<rect x="115" y="158" width="170" height="6" fill="url(#hz)"/>`);
-  } else if (type === "room") {
-    s.push(`<rect x="25" y="25" width="78" height="72" fill="${mix("#6b7a8a", "#93c5fd", q)}" stroke="#fff" stroke-width="4"/><line x1="64" x2="64" y1="25" y2="97" stroke="#fff" stroke-width="3"/><line x1="25" x2="103" y1="61" y2="61" stroke="#fff" stroke-width="3"/>`);
-    if (q > .3) s.push(`<rect x="15" y="20" width="14" height="85" fill="#ec4899" opacity=".8"/><rect x="99" y="20" width="14" height="85" fill="#ec4899" opacity=".8"/>`);
-    if (q > .45) s.push(`<ellipse cx="190" cy="222" rx="95" ry="18" fill="${mix("#7c6f64", "#a78bfa", q)}" opacity=".8"/>`);
-  } else if (type === "party") {
-    const cols = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899"];
-    for (let i = 0; i < 14; i++) { const x = i * 29; s.push(`<polygon points="${x},38 ${x + 22},38 ${x + 11},56" fill="${q > .2 ? cols[i % 5] : "#777"}"/>`); }
-    s.push(`<path d="M0,38 Q200,48 400,38" stroke="#ddd" fill="none" stroke-width="1.5"/>`);
-    if (q > .6) for (let i = 0; i < 8; i++) s.push(`<rect x="${70 + i * 33}" y="172" width="30" height="16" fill="${cols[i % 5]}" opacity=".45"/>`);
-    if (q > .45) { s.push(emo(18, 120, 28, "🎈")); s.push(emo(385, 125, 28, "🎈")); }
-  } else if (type === "gaming") {
-    s.push(`<rect x="22" y="22" width="70" height="55" fill="${mix("#1f2937", "#1e1b4b", q)}" stroke="#94a3b8" stroke-width="3"/>`);
-    for (let i = 0; i < 5; i++) s.push(`<rect x="${28 + i * 12}" y="${50 - (i % 3) * 8}" width="9" height="${27 + (i % 3) * 8}" fill="#0f172a"/>`);
-    s.push(`<rect x="95" y="165" width="225" height="10" rx="3" fill="${mix("#6b5b4b", "#18181b", q)}"/>`);
-    if (q > .35) s.push(`<rect x="108" y="30" width="34" height="46" fill="#7c3aed"/><rect x="258" y="30" width="34" height="46" fill="#db2777"/>`);
-  } else if (type === "beach") {
-    s.push(`<circle cx="60" cy="40" r="${16 + q * 8}" fill="${mix("#d6d3d1", "#fde047", q)}"/>`);
-    s.push(`<rect x="0" y="112" width="400" height="58" fill="${mix("#5b6b7a", "#06b6d4", q)}"/>`);
-    for (let x = 10; x < 400; x += 40) s.push(`<path d="M${x},130 q10,-6 20,0" stroke="#ffffff70" fill="none" stroke-width="2"/>`);
-    if (q > .4) s.push(emo(25, 140, 56, "🌴"));
-    if (q > .75) s.push(emo(170, 40, 46, "🌈"));
-  } else if (type === "house") {
-    s.push(`<rect x="140" y="80" width="120" height="92" fill="${mix("#9ca3af", "#fef3c7", q)}"/>`);
-    s.push(`<polygon points="130,82 200,38 270,82" fill="${mix("#6b7280", "#dc2626", q)}"/>`);
-    s.push(`<rect x="188" y="135" width="24" height="37" fill="${mix("#57534e", "#92400e", q)}"/>`);
-    const win = q > .3 ? "#fde047" : "#475569";
-    s.push(`<rect x="158" y="98" width="28" height="26" fill="${win}" stroke="#fff" stroke-width="2"/><rect x="214" y="98" width="28" height="26" fill="${win}" stroke="#fff" stroke-width="2"/>`);
-    if (q > .5) for (let x = 0; x < 400; x += 14) if (x < 125 || x > 275) s.push(`<rect x="${x}" y="160" width="6" height="22" fill="#fff" opacity=".85"/>`);
-    if (q > .4) { s.push(emo(110, 120, 44, "🌳")); s.push(emo(292, 118, 44, "🌳")); }
-    s.push(emo(80 + q * 30, 30, 30, "☁️"));
+function emo(x, y, s, e, cls = "", st = "") { return `<text class="${cls}" style="${st}" x="${x}" y="${y}" font-size="${s}" text-anchor="middle" dominant-baseline="central" ${EMOJI_FONT}>${e}</text>`; }
+const R = (x, y, w, h, f, o = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${o}/>`;
+const L = (x1, y1, x2, y2, s, w = 1, o = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" ${o}/>`;
+const C = (x, y, r, f, o = "") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`;
+const P = (d, f, o = "") => `<path d="${d}" fill="${f}" ${o}/>`;
+const E = (x, y, rx, ry, f, o = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+const T = (x, y, s, f, txt, o = "") => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" font-weight="900" font-family="system-ui,sans-serif" ${o}>${txt}</text>`;
+function sky(top, bot, h = 250, n = 12) { let s = ""; for (let i = 0; i < n; i++) s += R(0, (h / n) * i, 400, h / n + 1, mix(top, bot, i / (n - 1))); return s; }
+function cobweb(x, y, sx = 1) { return `<g stroke="#ffffff55" fill="none" stroke-width="1">${[0, 25, 50, 75].map((a) => { const r = a * Math.PI / 180; return L(x, y, x + sx * 45 * Math.cos(r), y + 45 * Math.sin(r), "#ffffff55"); }).join("")}${[14, 26, 38].map((d) => `<path d="M${x + sx * d},${y} Q${x + sx * d * .8},${y + d * .5} ${x},${y + d}"/>`).join("")}</g>`; }
+function stains(list) { return list.map(([x, y, rx, ry]) => E(x, y, rx, ry, "#000", 'opacity=".22"')).join(""); }
+function cracks(list) { return list.map((d) => P(d, "none", 'stroke="#00000080" stroke-width="1.5"')).join(""); }
+function brickWall(col, line) { let s = R(0, 0, 400, 165, col); for (let y = 0; y < 165; y += 14) { s += L(0, y, 400, y, line); for (let x = (y / 14) % 2 ? 0 : 20; x < 400; x += 40) s += L(x, y, x, y + 14, line); } return s; }
+function checker(y0, h, a, b, sz = 25) { let s = R(0, y0, 400, h, a); for (let x = 0; x < 400; x += sz) for (let y = y0; y < y0 + h; y += sz) if (((x + y - y0) / sz) % 2 === 0) s += R(x, y, sz, sz, b); return s; }
+function city(x, y, w, h) { let s = R(x, y, w, h, "#0b1026"); s += C(x + w - 18, y + 16, 7, "#fef9c3"); const bw = w / 7; for (let i = 0; i < 7; i++) { const bh = h * (.35 + ((i * 37) % 50) / 100); s += R(x + i * bw + 2, y + h - bh, bw - 4, bh, "#1e293b"); for (let k = 0; k < 4; k++) if ((i + k) % 2) s += R(x + i * bw + 6, y + h - bh + 6 + k * 10, 4, 4, "#fde047"); } return s; }
+function palm(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})">${P("M0,0 Q6,-40 -4,-80", "none", 'stroke="#78350f" stroke-width="7"')}${[[-40,-70],[40,-72],[-30,-95],[35,-95],[0,-105]].map(([dx, dy]) => P(`M-4,-80 Q${dx / 2},${dy - 10} ${dx},${dy}`, "none", 'stroke="#15803d" stroke-width="8" stroke-linecap="round"')).join("")}</g>`; }
+function balloon(x, y, col) { return E(x, y, 9, 11, col) + L(x, y + 11, x + 2, y + 40, "#ddd"); }
+function bunting(y, gray) { const cols = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899"]; let s = P(`M0,${y} Q200,${y + 12} 400,${y}`, "none", 'stroke="#ddd" stroke-width="1.5"'); for (let i = 0; i < 14; i++) { const x = i * 29; s += `<polygon points="${x},${y + 2} ${x + 22},${y + 3} ${x + 11},${y + 20}" fill="${gray ? "#777" : cols[i % 5]}"/>`; } return s; }
+function discoBall(x, y, r) { let s = L(x, 0, x, y - r, "#ccc") + C(x, y, r, "#cbd5e1"); for (let k = -r + 4; k < r; k += 5) s += L(x - r, y + k, x + r, y + k, "#64748b", .6); for (let k = -r + 4; k < r; k += 5) s += L(x + k, y - r, x + k, y + r, "#64748b", .6); return s + C(x - r / 3, y - r / 3, r / 4, "#fff", 'opacity=".8"'); }
+function hexes(x0, y0, cols, rows, size, stroke, fill = "none", glow = "") {
+  let s = "";
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const cx = x0 + c * size * 1.75 + (r % 2) * size * .87, cy = y0 + r * size * 1.5;
+    const pts = [0, 1, 2, 3, 4, 5].map((k) => { const a = Math.PI / 3 * k + Math.PI / 6; return `${(cx + size * Math.cos(a)).toFixed(1)},${(cy + size * Math.sin(a)).toFixed(1)}`; }).join(" ");
+    const st = Array.isArray(stroke) ? stroke[(r + c) % stroke.length] : stroke;
+    s += `<polygon points="${pts}" fill="${fill}" stroke="${st}" stroke-width="2" ${glow}/>`;
   }
-  return s.join("");
-}
-
-function floorSvg(S, q, r) {
-  const y = 165, h = 85;
-  if (r === undefined || r < 0) return `<rect x="0" y="${y}" width="400" height="${h}" fill="${mix(S.floor[0], S.floor[1], q)}"/>`;
-  if (r === 0) return `<rect x="0" y="${y}" width="400" height="${h}" fill="#8a8a8a"/><path d="M40,190 l20,10 l-8,14 M300,200 l18,6 l6,16" stroke="#555" fill="none" stroke-width="2"/>`;
-  if (r === 1) { let s = `<rect x="0" y="${y}" width="400" height="${h}" fill="#1d1d1f"/>`; for (let x = 0; x <= 400; x += 40) s += `<line x1="${x}" x2="${x}" y1="${y}" y2="250" stroke="#333" />`; for (let yy = y; yy < 250; yy += 28) s += `<line x1="0" x2="400" y1="${yy}" y2="${yy}" stroke="#333"/>`; return s; }
-  if (r === 2) { let s = `<rect x="0" y="${y}" width="400" height="${h}" fill="#f5f5f5"/>`; for (let x = 0; x < 400; x += 25) for (let yy = y; yy < 250; yy += 25) if (((x + yy - y) / 25) % 2 === 0) s += `<rect x="${x}" y="${yy}" width="25" height="25" fill="#111"/>`; return s; }
-  let s = `<rect x="0" y="${y}" width="400" height="${h}" fill="#0b1020"/>`;
-  for (let x = 0; x <= 400; x += 32) s += `<line x1="${x}" x2="${x}" y1="${y}" y2="250" stroke="#22d3ee" stroke-width="1.5" opacity=".8"/>`;
-  for (let yy = y; yy < 250; yy += 22) s += `<line x1="0" x2="400" y1="${yy}" y2="${yy}" stroke="#ec4899" stroke-width="1.5" opacity=".7"/>`;
   return s;
 }
 
-function lightSvg(kind, q, r) {
-  if (r === undefined || r < 0) return `<rect width="400" height="250" fill="#000" opacity="${kind === "out" ? .35 * (1 - q) : .5 * (1 - q * .6)}"/>`;
-  if (r === 0) return `<rect width="400" height="250" fill="#000" opacity=".3"/><circle cx="200" cy="34" r="40" fill="#fde68a" opacity=".2"/>`;
-  if (r === 1) return `<rect width="400" height="250" fill="#000" opacity=".1"/>`;
-  if (r === 2) return `<rect x="0" y="4" width="400" height="5" fill="#ec4899" opacity=".9"/><rect x="0" y="161" width="400" height="4" fill="#22d3ee" opacity=".9"/><rect width="400" height="250" fill="url(#neon)" opacity=".35"/>`;
-  let s = `<rect width="400" height="250" fill="url(#glowTop)"/>`;
-  for (let i = 0; i < 18; i++) s += `<circle class="tw" style="animation-delay:${(i % 6) * .25}s" cx="${(i * 73) % 400}" cy="${8 + (i * 37) % 60}" r="1.8" fill="#fff"/>`;
-  return s;
-}
+const ART = {
+  garaj(t) {
+    const s = [];
+    // pereți
+    if (t === 0) s.push(brickWall("#6b5446", "#4e3d33"), stains([[60, 40, 22, 12], [330, 70, 30, 14]]), cracks(["M300,10 l10,20 l-6,14 l12,18", "M20,120 l14,8 l-4,16"]));
+    if (t === 1) s.push(brickWall("#8b8f96", "#767b83"));
+    if (t === 2) { s.push(R(0, 0, 400, 165, "#d6d6da")); for (let x = 0; x <= 400; x += 50) s.push(L(x, 0, x, 165, "#bcbcc2", 2)); }
+    if (t === 3) { s.push(R(0, 0, 400, 165, "#334155")); for (let y = 8; y < 130; y += 10) s.push(L(0, y, 400, y, "#1e293b", 2)); s.push(R(0, 130, 400, 35, "#7c2d12")); for (let x = 0; x < 400; x += 20) s.push(L(x, 130, x, 165, "#5b210d")); }
+    if (t === 4) { s.push(R(0, 0, 400, 165, "#0b0b0f"), R(0, 120, 400, 7, "#dc2626")); for (const x of [25, 375]) s.push(R(x - 3, 18, 6, 92, "#f8fafc"), R(x - 12, 18, 24, 92, "#f8fafc", 'opacity=".12"')); s.push(T(325, 34, 18, "#f472b6", "GARAJ", 'style="filter:drop-shadow(0 0 4px #f472b6)"')); }
+    // podea
+    if (t === 0) s.push(R(0, 165, 400, 85, "#6f6f6f"), E(110, 220, 40, 9, "#1c1c1c", 'opacity=".7"'), E(290, 238, 26, 6, "#1c1c1c", 'opacity=".6"'), cracks(["M30,175 l25,15 l-8,18 l20,20", "M360,170 l-15,22 l10,25"]));
+    if (t === 1) s.push(R(0, 165, 400, 85, "#a1a1aa"));
+    if (t === 2) s.push(R(0, 165, 400, 85, "#6b7280"), R(0, 172, 400, 14, "#fff", 'opacity=".12"'));
+    if (t === 3) s.push(checker(165, 85, "#f5f5f5", "#111111"));
+    if (t === 4) s.push(R(0, 165, 400, 85, "#050505"), R(115, 167, 170, 60, "#1e293b", 'opacity=".55"'), R(0, 165, 400, 3, "#ef4444"), L(0, 248, 400, 248, "#ef4444", 2));
+    s.push(R(0, 162, 400, 4, "#00000055"));
+    // ușa de garaj
+    const dx = 115, dy = 32, dw = 170, dh = 133;
+    if (t === 0) { s.push(R(dx, dy, dw, dh, "#7c4a2a")); for (let y = dy + 14; y < 165; y += 14) s.push(L(dx, y, dx + dw, y, "#00000055", 2)); s.push(R(dx + 100, dy + 56, 50, 14, "#120c08"), stains([[150, 80, 14, 8], [250, 130, 18, 10]])); }
+    if (t === 1) { s.push(R(dx, dy, dw, dh, "#9ca3af")); for (let y = dy + 14; y < 165; y += 14) s.push(L(dx, y, dx + dw, y, "#00000035", 2)); }
+    if (t === 2) { s.push(R(dx, dy, dw, dh, "#f4f4f5")); for (let y = dy + 22; y < 165; y += 22) s.push(L(dx, y, dx + dw, y, "#d4d4d8", 2)); for (let x = dx + 10; x < dx + dw - 20; x += 32) s.push(R(x, dy + 4, 26, 14, "#93c5fd")); }
+    if (t === 3) { s.push(R(dx, dy, dw, dh, "#1e3a5f")); for (let x = dx; x <= dx + dw; x += 34) s.push(L(x, dy, x, 165, "#0f172a", 4)); for (let y = dy; y < 165; y += 33) s.push(L(dx, y, dx + dw, y, "#0f172a", 4)); s.push(P(`M${dx + 10},${dy + 100} L${dx + 60},${dy + 10}`, "none", 'stroke="#ffffff30" stroke-width="6"')); }
+    if (t === 4) { s.push(city(dx, dy, dw, dh)); for (let x = dx; x <= dx + dw; x += 42.5) s.push(L(x, dy, x, 165, "#000", 3)); }
+    s.push(R(dx - 4, dy - 4, dw + 8, 4, "#00000080"));
+    // lumini
+    if (t === 0) s.push(L(200, 0, 200, 14, "#333"), C(200, 18, 5, "#fde68a"));
+    if (t === 1) s.push(R(165, 4, 70, 5, "#f1f5f9"));
+    if (t === 2) s.push(R(120, 3, 60, 6, "#fff"), R(220, 3, 60, 6, "#fff"));
+    if (t >= 3) s.push(hexes(150, 10, 4, 1, 9, "#fff", "#ffffffcc", t === 4 ? 'style="filter:drop-shadow(0 0 6px #fff)"' : ""));
+    // extra
+    if (t === 0) { s.push(R(10, 120, 34, 42, "#a16207"), R(18, 96, 28, 26, "#b45309"), L(10, 141, 44, 141, "#78350f")); for (const [x, y] of [[345, 155], [372, 155], [358, 135]]) s.push(C(x, y, 12, "#1f1f1f"), C(x, y, 5, "#555")); s.push(cobweb(0, 0), cobweb(400, 0, -1)); }
+    if (t === 1) s.push(R(10, 70, 76, 4, "#57534e"), R(16, 56, 12, 14, "#dc2626"), R(32, 58, 12, 12, "#2563eb"));
+    if (t === 2) { s.push(R(8, 60, 84, 90, "#9ca3af", 'opacity=".5"')); for (const y of [80, 110, 140]) s.push(R(8, y, 84, 3, "#52525b")); }
+    if (t >= 3) { s.push(R(8, 52, 84, 92, t === 4 ? "#18181b" : "#a8a29e")); for (let x = 14; x < 90; x += 9) for (let y = 58; y < 140; y += 9) s.push(C(x, y, 1, "#00000060")); }
+    return s.join("");
+  },
 
-function renderScene(scKey, items, pid, newIdx = -1) {
-  const S = SCENE[scKey];
+  camera(t) {
+    const s = [];
+    const wall = ["#8f8577", "#e7dcc8", "#bfdbfe", "#fbcfe8", "#312e81"][t];
+    s.push(R(0, 0, 400, 165, wall));
+    if (t === 0) { s.push(stains([[300, 50, 26, 16], [170, 120, 20, 10]]), P("M340,0 l10,30 l14,-8 l4,28 l-28,4 z", "#b8ad9d"), cracks(["M250,20 l8,18 l-5,12"]), cobweb(0, 0)); }
+    if (t === 3) { s.push(R(0, 110, 400, 55, "#fff"), L(0, 110, 400, 110, "#e5e7eb", 3)); for (let x = 20; x < 400; x += 40) s.push(R(x, 118, 30, 38, "none", 'stroke="#f3e8ff" stroke-width="2"')); }
+    if (t === 4) { for (const [x, y, sc] of [[150, 40, 1], [280, 60, .7], [360, 30, .8]]) s.push(`<g transform="translate(${x},${y}) scale(${sc})" opacity=".55">${E(0, 0, 28, 12, "#c7d2fe")}${E(15, -8, 18, 12, "#c7d2fe")}${E(-14, -5, 14, 9, "#c7d2fe")}</g>`); s.push(R(0, 4, 400, 4, "#f472b6", 'style="filter:drop-shadow(0 0 5px #f472b6)"')); }
+    // fereastra
+    if (t === 0) s.push(R(25, 28, 78, 68, "#4b5563"), R(25, 28, 78, 68, "none", 'stroke="#9ca3af" stroke-width="4"'), cracks(["M40,35 l20,25 l-6,20 M60,60 l25,-12"]), L(28, 31, 100, 93, "#d6d3d1", 6, 'opacity=".7"'), L(100, 31, 28, 93, "#d6d3d1", 6, 'opacity=".7"'));
+    if (t === 1) s.push(R(25, 28, 78, 68, "#93c5fd"), R(25, 28, 78, 68, "none", 'stroke="#fff" stroke-width="4"'), L(64, 28, 64, 96, "#fff", 3));
+    if (t === 2) s.push(R(25, 28, 78, 68, "#7dd3fc"), C(85, 45, 9, "#fde047"), R(25, 28, 78, 68, "none", 'stroke="#fff" stroke-width="4"'), L(64, 28, 64, 96, "#fff", 3), R(14, 20, 16, 84, "#f9a8d4"), R(98, 20, 16, 84, "#f9a8d4"));
+    if (t === 3) s.push(city(20, 20, 110, 80), R(20, 20, 110, 80, "none", 'stroke="#fff" stroke-width="4"'), R(8, 14, 16, 92, "#be185d"), R(126, 14, 16, 92, "#be185d"));
+    if (t === 4) { s.push(R(15, 15, 135, 95, "#0b1026")); for (let i = 0; i < 20; i++) s.push(C(20 + (i * 47) % 125, 20 + (i * 29) % 85, 1.2, "#fff", 'class="tw"')); s.push(C(120, 40, 12, "#fef9c3"), C(125, 36, 11, "#0b1026"), R(15, 15, 135, 95, "none", 'stroke="#e9d5ff" stroke-width="3"')); }
+    // podea
+    if (t === 0) s.push(R(0, 165, 400, 85, "#5b5348"), stains([[90, 230, 30, 8], [330, 200, 24, 7]]), cracks(["M200,170 l-10,30 l20,20"]));
+    if (t === 1) { s.push(R(0, 165, 400, 85, "#a8a29e")); for (let x = 0; x < 400; x += 60) s.push(L(x, 165, x, 250, "#8f8a85")); }
+    if (t >= 2) { s.push(R(0, 165, 400, 85, t === 4 ? "#7c4a2a" : "#b7794a")); for (let y = 175; y < 250; y += 14) s.push(L(0, y, 400, y, "#00000025")); }
+    if (t === 3) s.push(E(190, 222, 100, 18, "#c4b5fd", 'opacity=".9"'));
+    if (t === 4) s.push(E(190, 222, 120, 22, "#f5f3ff"), E(190, 222, 120, 22, "none", 'stroke="#c4b5fd" stroke-width="4" stroke-dasharray="2 3"'));
+    s.push(R(0, 162, 400, 4, "#00000040"));
+    // raft / plante
+    if (t === 0) s.push(R(330, 140, 40, 25, "#a16207"), R(340, 120, 30, 22, "#b45309"));
+    if (t >= 3) { s.push(R(250, 40, 100, 4, "#78350f")); ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7"].forEach((c, i) => s.push(R(255 + i * 9, 22, 7, 18, c))); s.push(emo(330, 30, 18, "🪴")); }
+    if (t === 4) s.push(emo(170, 12, 18, "🌿"), emo(390, 14, 18, "🌿"));
+    return s.join("");
+  },
+
+  vacanta(t) {
+    const s = [];
+    const skies = [["#374151", "#9ca3af"], ["#94a3b8", "#e2e8f0"], ["#0ea5e9", "#bae6fd"], ["#f97316", "#fde68a"], ["#6d28d9", "#fdba74"]];
+    s.push(sky(...skies[t], 120));
+    if (t === 0) { for (let i = 0; i < 40; i++) s.push(L((i * 53) % 400, (i * 31) % 110, (i * 53) % 400 - 4, (i * 31) % 110 + 10, "#cbd5e1", 1)); s.push(E(100, 25, 70, 20, "#4b5563"), E(300, 30, 90, 22, "#4b5563")); }
+    if (t === 1) s.push(E(120, 35, 60, 16, "#f1f5f9"), E(290, 25, 70, 18, "#f1f5f9"));
+    if (t === 2) s.push(C(60, 40, 20, "#fde047"), E(300, 35, 40, 12, "#fff"));
+    if (t === 3) s.push(C(200, 105, 34, "#fef08a", 'opacity=".95"'));
+    if (t === 4) { s.push(C(200, 112, 40, "#fde68a"), C(200, 112, 60, "#fde68a", 'opacity=".25"')); for (const [x, y] of [[90, 40], [110, 32], [300, 55]]) s.push(P(`M${x},${y} q6,-6 12,0 q6,-6 12,0`, "none", 'stroke="#1e1b4b" stroke-width="2"')); }
+    // mare
+    const sea = ["#57534e", "#64748b", "#0284c7", "#06b6d4", "#0e7490"][t];
+    s.push(R(0, 112, 400, 58, sea));
+    for (let x = 10; x < 400; x += 40) s.push(P(`M${x},132 q10,-6 20,0`, "none", `stroke="${t ? "#ffffff80" : "#ffffff30"}" stroke-width="2"`));
+    if (t >= 3) for (let i = 0; i < 6; i++) s.push(R(180 + (i % 3) * 8 - 10, 118 + i * 8, 40 - i * 4, 2, "#fef08a", 'opacity=".8"'));
+    if (t === 4) s.push(emo(360, 112, 22, "⛵"));
+    // nisip
+    const sand = ["#6b5e4b", "#a8926b", "#fcd34d", "#fef3c7", "#fffbeb"][t];
+    s.push(P("M0,170 Q200,158 400,170 L400,250 L0,250 Z", sand));
+    if (t === 0) s.push(E(300, 220, 30, 6, "#4b4237"), R(220, 235, 10, 14, "#9ca3af"), P("M120,240 l14,-10 l10,12 z", "#e5e7eb"), stains([[60, 200, 20, 5]]));
+    if (t === 1) s.push(P("M300,170 L330,120 L360,170", "none", 'stroke="#57534e" stroke-width="3"'), P("M300,128 Q330,105 360,128 L345,140 L330,126 L318,140 Z", "#a8a29e"));
+    if (t >= 2) s.push(L(330, 175, 330, 120, "#78350f", 3), P("M290,128 Q330,92 370,128 Z", t === 2 ? "#ef4444" : "#f472b6"), P("M310,128 Q330,98 350,128 Z", "#fff"));
+    if (t >= 3) s.push(palm(22, 205, 1), emo(170, 238, 12, "🐚"), emo(390, 236, 12, "🐚"));
+    if (t === 4) { s.push(palm(385, 200, .8), emo(240, 240, 14, "⭐")); s.push(R(130, 150, 60, 6, "#92400e")); for (let x = 132; x < 190; x += 14) s.push(R(x, 150, 4, 22, "#78350f")); }
+    return s.join("");
+  },
+
+  petrecere(t) {
+    const s = [];
+    const wall = ["#5b5450", "#d6c7b0", "#fda4af", "#3b0764", "#0c0a1d"][t];
+    s.push(R(0, 0, 400, 165, wall));
+    if (t === 0) s.push(stains([[80, 60, 26, 14], [320, 110, 20, 12]]), cracks(["M200,0 l-8,24 l10,14"]), cobweb(400, 0, -1));
+    if (t === 2) for (let x = 0; x < 400; x += 26) s.push(R(x, 0, 13, 165, "#fecdd3", 'opacity=".6"'));
+    if (t === 3) for (const [x, c] of [[40, "#f472b6"], [360, "#22d3ee"]]) s.push(`<polygon points="${x},0 ${x - 60},165 ${x + 60},165" fill="${c}" opacity=".15"/>`);
+    if (t === 4) { for (let i = 0; i < 25; i++) s.push(C((i * 61) % 400, (i * 23) % 150, 1.2, "#fff", 'class="tw"')); const lz = ["#ef4444", "#22c55e", "#3b82f6", "#ec4899", "#eab308"]; lz.forEach((c, i) => s.push(L(0, 0, 80 + i * 70, 165, c, 2, 'opacity=".7"'), L(400, 0, 320 - i * 70, 165, c, 2, 'opacity=".7"'))); s.push(T(110, 140, 20, "#f0abfc", "PARTY", 'style="filter:drop-shadow(0 0 5px #f0abfc)"')); }
+    // podea
+    if (t === 0) s.push(R(0, 165, 400, 85, "#4a403a"), stains([[150, 220, 28, 7], [300, 240, 20, 5]]));
+    if (t === 1) s.push(R(0, 165, 400, 85, "#a16207"));
+    if (t === 2) { s.push(R(0, 165, 400, 85, "#b45309")); for (let y = 175; y < 250; y += 14) s.push(L(0, y, 400, y, "#00000025")); }
+    if (t === 3) s.push(checker(165, 85, "#581c87", "#db2777", 28));
+    if (t === 4) { const cs = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899", "#a855f7"]; for (let x = 0; x < 400; x += 28) for (let y = 165; y < 250; y += 28) s.push(R(x + 1, y + 1, 26, 26, cs[((x + y) / 28 | 0) % 6], 'opacity=".85"')); }
+    s.push(R(0, 162, 400, 4, "#00000055"));
+    // decor
+    if (t === 0) s.push(E(330, 238, 10, 5, "#9ca3af"), P("M330,233 q4,-10 -2,-18", "none", 'stroke="#ddd"'));
+    if (t === 1) s.push(balloon(30, 40, "#ef4444"), balloon(48, 50, "#3b82f6"), balloon(370, 45, "#eab308"));
+    if (t >= 2) s.push(bunting(36, false));
+    if (t >= 3) s.push(discoBall(110, 28, 14));
+    if (t >= 2) s.push(balloon(20, 70, "#ec4899"), balloon(382, 72, "#22c55e"));
+    // masa
+    if (t <= 1) s.push(R(100, 170, 200, 8, t ? "#e7e5e4" : "#a8a29e"), L(115, 178, 108, 200, "#78716c", 3), L(285, 178, 292, 200, "#78716c", 3));
+    else s.push(R(90, 168, 220, 10, "#fff"), P("M90,178 L310,178 L300,200 L100,200 Z", t === 4 ? "#a21caf" : "#f43f5e"), t === 4 ? R(100, 199, 200, 3, "#f0abfc", 'style="filter:drop-shadow(0 0 4px #f0abfc)"') : "");
+    return s.join("");
+  },
+
+  gaming(t) {
+    const s = [];
+    const wall = ["#57534e", "#9ca3af", "#1e3a8a", "#111827", "#030712"][t];
+    s.push(R(0, 0, 400, 165, wall));
+    if (t === 0) s.push(stains([[300, 40, 24, 14], [130, 130, 20, 9]]), P("M360,0 l8,24 l14,-6 l2,26 l-24,2 z", "#78716c"), cobweb(0, 0));
+    if (t === 3) s.push(hexes(110, 20, 6, 3, 14, "#374151", "#1f2937"));
+    if (t === 4) s.push(hexes(110, 20, 6, 3, 14, ["#ec4899", "#22d3ee", "#a855f7"], "#0b0b17", 'style="filter:drop-shadow(0 0 4px currentColor)"'));
+    // fereastra / afiș
+    if (t === 0) { s.push(R(22, 22, 70, 55, "#6b7280")); for (let y = 26; y < 77; y += 6) s.push(L(22, y, 92, y + ((y / 6) % 3 ? 0 : 8), "#d6d3d1", 2)); }
+    if (t === 1) s.push(R(22, 22, 70, 55, "#93c5fd"), R(22, 22, 70, 55, "none", 'stroke="#e5e7eb" stroke-width="3"'));
+    if (t === 2) s.push(city(22, 22, 70, 55), R(22, 22, 70, 55, "none", 'stroke="#64748b" stroke-width="3"'));
+    if (t === 3) s.push(R(22, 22, 52, 66, "#7c3aed"), R(30, 30, 36, 30, "#c4b5fd"), T(48, 80, 10, "#fff", "LVL 99"));
+    if (t === 4) s.push(T(50, 62, 34, "#22d3ee", "GG", 'style="filter:drop-shadow(0 0 6px #22d3ee)"'), R(20, 20, 62, 54, "none", 'stroke="#ec4899" stroke-width="3" rx="8" style="filter:drop-shadow(0 0 5px #ec4899)"'));
+    if (t >= 2) s.push(R(345, 80, 36, 50, t === 2 ? "#be123c" : "#0e7490"));
+    // podea
+    const fl = ["#57534e", "#6b7280", "#334155", "#1f2937", "#0b0b12"][t];
+    s.push(R(0, 165, 400, 85, fl));
+    if (t === 0) s.push(stains([[300, 225, 30, 8], [70, 240, 20, 5]]));
+    if (t >= 3) s.push(E(200, 225, 120, 20, t === 4 ? "#111827" : "#374151"));
+    if (t === 4) s.push(E(200, 225, 120, 20, "none", 'stroke="url(#neonH)" stroke-width="4" style="filter:drop-shadow(0 0 5px #a855f7)"'));
+    s.push(R(0, 162, 400, 4, "#00000055"));
+    // birou
+    if (t === 0) s.push(R(145, 160, 110, 7, "#92400e"), L(152, 167, 148, 200, "#78350f", 4), L(248, 167, 256, 196, "#78350f", 4));
+    if (t === 1) s.push(R(110, 162, 200, 9, "#a16207"), R(114, 171, 6, 32, "#78350f"), R(300, 171, 6, 32, "#78350f"));
+    if (t === 2) s.push(R(95, 160, 245, 11, "#e5e7eb"), R(100, 171, 8, 34, "#9ca3af"), R(328, 171, 8, 34, "#9ca3af"));
+    if (t >= 3) { s.push(R(90, 158, 255, 12, "#18181b"), R(98, 170, 10, 36, "#27272a"), R(328, 170, 10, 36, "#27272a")); if (t === 4) s.push(R(92, 170, 251, 3, "#22d3ee", 'style="filter:drop-shadow(0 0 6px #22d3ee)"')); }
+    // lumină
+    if (t === 0) s.push(L(200, 0, 200, 10, "#333"), C(200, 13, 4, "#fde68a"));
+    if (t >= 2) s.push(R(0, 3, 400, 3, t === 2 ? "#fff" : t === 3 ? "#a855f7" : "url(#neonH)"));
+    return s.join("");
+  },
+
+  casa(t) {
+    const s = [];
+    const skies = [["#4b5563", "#9ca3af"], ["#93c5fd", "#e0f2fe"], ["#3b82f6", "#bfdbfe"], ["#0ea5e9", "#e0f2fe"], ["#f472b6", "#fde68a"]];
+    s.push(sky(...skies[t], 172));
+    if (t === 0) s.push(E(90, 30, 70, 18, "#6b7280"), E(300, 40, 80, 20, "#6b7280"));
+    if (t >= 1 && t <= 3) s.push(E(90 + t * 20, 30, 40, 12, "#fff"), E(110 + t * 20, 24, 26, 10, "#fff"));
+    if (t >= 2 && t <= 3) s.push(C(360, 35, 16, "#fde047"));
+    if (t === 4) s.push(C(330, 70, 24, "#fef3c7", 'opacity=".9"'));
+    // teren
+    const gr = ["#78716c", "#a3a35c", "#65a30d", "#22c55e", "#16a34a"][t];
+    s.push(R(0, 170, 400, 80, gr));
+    if (t === 0) s.push(stains([[300, 210, 40, 8], [80, 235, 30, 6]]), emo(260, 240, 14, "🥫"));
+    if (t === 4) for (let x = 0; x < 400; x += 40) s.push(R(x, 170, 20, 80, "#15803d", 'opacity=".35"'));
+    if (t >= 2) s.push(P("M188,172 L212,172 L235,250 L165,250 Z", t === 4 ? "#e7e5e4" : "#d6d3d1"));
+    // casa
+    if (t === 0) {
+      s.push(`<g transform="rotate(-3 200 140)">${R(160, 108, 80, 64, "#92400e")}${[170, 182, 194, 206, 218, 230].map((x) => L(x, 108, x, 172, "#5b2d0b", 2)).join("")}<polygon points="150,110 205,78 250,112" fill="#44403c"/><polygon points="215,92 228,96 222,104" fill="#0c0a09"/>${R(170, 122, 22, 18, "#1f2937")}${L(170, 122, 192, 140, "#d6d3d1", 2)}${L(192, 122, 170, 140, "#d6d3d1", 2)}${R(205, 135, 18, 37, "#3f2a1a")}</g>`);
+    }
+    if (t === 1) s.push(R(150, 100, 100, 72, "#e7e5e4"), `<polygon points="140,102 200,62 260,102" fill="#78716c"/>`, R(190, 135, 20, 37, "#78350f"), R(160, 115, 22, 20, "#bfdbfe"), R(218, 115, 22, 20, "#bfdbfe"));
+    if (t === 2) s.push(R(225, 55, 14, 30, "#7f1d1d"), R(140, 85, 120, 87, "#fef3c7"), `<polygon points="128,88 200,42 272,88" fill="#dc2626"/>`, R(188, 132, 24, 40, "#92400e"), C(207, 152, 2, "#fde047"), R(155, 102, 28, 24, "#fde047", 'stroke="#fff" stroke-width="2"'), R(217, 102, 28, 24, "#fde047", 'stroke="#fff" stroke-width="2"'), R(182, 170, 36, 3, "#a8a29e"));
+    if (t === 3) { s.push(R(125, 60, 150, 112, "#f5f5f4"), `<polygon points="115,62 200,22 285,62" fill="#1f2937"/>`, L(125, 112, 275, 112, "#d6d3d1", 2)); for (const x of [140, 180, 225, 255]) s.push(R(x - 10, 72, 22, 26, "#fde047", 'stroke="#57534e" stroke-width="2"')); for (const x of [140, 255]) s.push(R(x - 10, 125, 22, 26, "#fde047", 'stroke="#57534e" stroke-width="2"')); s.push(R(185, 128, 30, 44, "#57534e"), R(170, 104, 60, 3, "#57534e")); for (let x = 172; x < 230; x += 8) s.push(L(x, 104, x, 112, "#57534e", 1.5)); }
+    if (t === 4) { s.push(R(100, 110, 200, 62, "#fafafa"), R(140, 58, 140, 52, "#e5e7eb"), R(92, 104, 216, 7, "#27272a"), R(132, 52, 156, 7, "#27272a"), R(150, 66, 120, 36, "#fde68a", 'opacity=".95"'), R(110, 120, 120, 44, "#fde68a", 'opacity=".95"')); for (const x of [150, 190, 230, 270]) s.push(L(x, 66, x, 102, "#a8a29e", 2)); for (const x of [150, 190]) s.push(L(x, 120, x, 164, "#a8a29e", 2)); s.push(R(245, 120, 45, 52, "#57534e"), R(100, 172, 200, 3, "#fbbf24", 'style="filter:drop-shadow(0 0 4px #fbbf24)"')); }
+    // gard
+    if (t === 0) for (let x = 4; x < 400; x += 18) { if (x > 140 && x < 260) continue; if ((x / 18 | 0) % 3 === 1) continue; s.push(`<rect x="${x}" y="158" width="7" height="22" fill="#78716c" transform="rotate(${(x % 3) * 6 - 6} ${x} 180)"/>`); }
+    if (t === 1) for (let x = 4; x < 400; x += 16) if (x < 140 || x > 260) s.push(R(x, 160, 8, 20, "#a16207"));
+    if (t === 2) { for (let x = 4; x < 400; x += 14) if (x < 135 || x > 265) s.push(P(`M${x},180 L${x},162 L${x + 3},158 L${x + 6},162 L${x + 6},180 Z`, "#fff")); s.push(R(0, 168, 135, 3, "#fff"), R(265, 168, 135, 3, "#fff")); }
+    if (t >= 3) s.push(R(0, 158, 130, 22, "#166534", 'rx="10"'), R(270, 158, 130, 22, "#166534", 'rx="10"'));
+    if (t === 4) for (const x of [150, 250]) s.push(R(x - 2, 175, 4, 40, "#27272a"), C(x, 175, 6, "#fef08a", 'style="filter:drop-shadow(0 0 6px #fde047)"'));
+    if (t >= 3) s.push(emo(105, 140, 40, "🌳"), emo(300, 140, 40, "🌳"));
+    return s.join("");
+  },
+};
+
+function tierOf(items) {
+  const u = items.reduce((s, x) => s + x.pts + 2, 0);
+  let t = 0; TIER_AT.forEach((v, i) => { if (u >= v) t = i; });
+  return t;
+}
+function levelName(t) { return LEVELS[t]; }
+function stars(t) { return "★".repeat(t + 1) + "☆".repeat(4 - t); }
+
+function renderScene(scKey, items, pid, newIdx = -1, upgraded = false) {
+  const slots = SLOTS[scKey];
   const cats = Object.keys(SCENARIOS[scKey].cats);
-  const q = quality(items);
+  const t = tierOf(items);
   const best = {}, extra = [];
   items.forEach((x, i) => {
     if (!best[x.cat]) best[x.cat] = { ...x, i };
     else if (x.r > best[x.cat].r) { extra.push(best[x.cat]); best[x.cat] = { ...x, i }; }
     else extra.push({ ...x, i });
   });
-  const floorR = S.floorCat && best[S.floorCat] ? best[S.floorCat].r : -1;
-  const lightR = S.lightCat && best[S.lightCat] ? best[S.lightCat].r : -1;
-
-  let bg;
-  if (S.kind === "in") {
-    bg = `<rect width="400" height="165" fill="${mix(S.wall[0], S.wall[1], q)}"/>` + floorSvg(S, q, floorR) + `<rect x="0" y="162" width="400" height="5" fill="#00000055"/>`;
-  } else {
-    bg = `<rect width="400" height="250" fill="url(#${pid}sky)"/><rect x="0" y="168" width="400" height="82" fill="${mix(S.ground[0], S.ground[1], q)}"/>`;
-  }
-  bg += decoSvg(S.deco, q);
-
   let things = "";
   cats.forEach((c) => {
-    const [x, y, sz] = S.slots[c];
-    const it = best[c];
-    if (!it) { things += `<circle cx="${x}" cy="${y}" r="${sz * .42}" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-dasharray="4 4"/><text x="${x}" y="${y}" font-size="${sz * .35}" fill="#ffffff" fill-opacity=".4" text-anchor="middle" dominant-baseline="central">?</text>`; return; }
+    const [x, y, sz] = slots[c], it = best[c];
+    if (!it) { things += C(x, y, sz * .4, "none", 'stroke="#fff" stroke-opacity=".3" stroke-dasharray="4 4"'); return; }
     let g = "";
-    if (it.r >= 1) g += `<circle cx="${x}" cy="${y}" r="${sz * (it.r === 3 ? .75 : .62)}" fill="url(#${pid}g${it.r})"/>`;
+    if (it.r >= 1) g += C(x, y, sz * (it.r === 3 ? .75 : .62), `url(#${pid}g${it.r})`);
     g += emo(x, y, sz, it.emo);
     if (it.r === 3) g += emo(x + sz * .45, y - sz * .45, sz * .28, "✨", "tw");
     things += `<g class="${it.i === newIdx ? "new" : ""}"><title>${esc(it.name)} (${it.pts}p)</title>${g}</g>`;
   });
   extra.forEach((it, k) => {
-    const [x, y, sz] = S.slots[it.cat];
-    const xx = x + sz * .55 + k * 6, yy = y - sz * .25, ss = sz * .55;
-    things += `<g class="${it.i === newIdx ? "new" : ""}"><title>${esc(it.name)} (${it.pts}p)</title>${emo(xx, yy, ss, it.emo)}</g>`;
+    const [x, y, sz] = slots[it.cat];
+    things += `<g class="${it.i === newIdx ? "new" : ""}"><title>${esc(it.name)} (${it.pts}p)</title>${emo(x + sz * .55 + k * 6, y - sz * .25, sz * .55, it.emo)}</g>`;
   });
-
-  let sparkle = "";
-  if (q > .6) [[30, 30], [370, 40], [120, 150], [300, 110], [380, 230]].forEach(([x, y], i) => { sparkle += emo(x, y, 14, "✨", "tw").replace('class="tw"', `class="tw" style="animation-delay:${i * .3}s"`); });
-
-  const sat = (.3 + .7 * q).toFixed(2);
-  return `<svg class="scene" viewBox="0 0 400 250" role="img" aria-label="Construcția: ${levelName(q)}">
+  const dark = [.38, .2, .06, 0, 0][t];
+  let fx = dark ? R(0, 0, 400, 250, "#000", `opacity="${dark}"`) : "";
+  if (t === 4) [[30, 30], [370, 40], [120, 150], [300, 110], [380, 230]].forEach(([x, y], i) => { fx += emo(x, y, 14, "✨", "tw", `animation-delay:${i * .3}s`); });
+  const banner = upgraded ? `<g class="upg">${R(0, 0, 400, 250, "#fff", 'class="flash"')}${R(90, 95, 220, 60, "#000", 'rx="14" opacity=".75"')}${T(200, 122, 24, "#fbbf24", "⬆ UPGRADE!")}${T(200, 145, 14, "#fff", esc(LEVELS[t]))}</g>` : "";
+  return `<svg class="scene" viewBox="0 0 400 250" role="img" aria-label="Construcția: ${LEVELS[t]}">
     <defs>
-      <linearGradient id="${pid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.sky ? mix(S.sky[0], S.sky[1], q) : "#000"}"/><stop offset="1" stop-color="${S.sky ? mix("#d1d5db", "#fef9c3", q) : "#000"}"/></linearGradient>
       <radialGradient id="${pid}g1"><stop offset="0" stop-color="${RCOL[1]}" stop-opacity=".55"/><stop offset="1" stop-color="${RCOL[1]}" stop-opacity="0"/></radialGradient>
       <radialGradient id="${pid}g2"><stop offset="0" stop-color="${RCOL[2]}" stop-opacity=".7"/><stop offset="1" stop-color="${RCOL[2]}" stop-opacity="0"/></radialGradient>
       <radialGradient id="${pid}g3"><stop offset="0" stop-color="${RCOL[3]}" stop-opacity=".9"/><stop offset="1" stop-color="${RCOL[3]}" stop-opacity="0"/></radialGradient>
-      <radialGradient id="glowTop" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fef08a" stop-opacity=".35"/><stop offset="1" stop-color="#fef08a" stop-opacity="0"/></radialGradient>
-      <linearGradient id="neon" x1="0" x2="1"><stop offset="0" stop-color="#ec4899"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
-      <pattern id="hz" width="12" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#facc15"/><rect x="6" width="6" height="6" fill="#111"/></pattern>
+      <linearGradient id="neonH" x1="0" x2="1"><stop offset="0" stop-color="#ec4899"/><stop offset=".5" stop-color="#a855f7"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
     </defs>
-    <g style="filter:saturate(${sat})">${bg}</g>
-    ${lightSvg(S.kind, q, lightR)}
-    ${things}${sparkle}
+    <g class="${upgraded ? "morph" : ""}">${ART[scKey](t)}</g>
+    ${fx}${things}${banner}
   </svg>`;
 }
 
@@ -523,8 +665,8 @@ function startGame() {
   G = {
     scKey, round: 0, starter: Math.random() < .5 ? 0 : 1, phase: "bid", last: null, newIdx: [-1, -1],
     players: [
-      { name: $("name1").value.trim() || "Jucător 1", money: cfg.budget, items: [] },
-      { name: $("name2").value.trim() || "Jucător 2", money: cfg.budget, items: [] },
+      { name: $("name1").value.trim() || "Jucător 1", money: cfg.budget, items: [], shownTier: 0 },
+      { name: $("name2").value.trim() || "Jucător 2", money: cfg.budget, items: [], shownTier: 0 },
     ],
     items: buildItems(scKey, cfg.rounds),
   };
@@ -571,10 +713,12 @@ function render() {
     $("pn" + n).textContent = p.name;
     $("pm" + n).textContent = p.money + " 💰";
     $("pp" + n).innerHTML = `<b>${scoreItems(p)}p</b> · ${p.items.length} obiecte`;
-    $("lv" + n).textContent = levelName(quality(p.items));
+    const t = tierOf(p.items), up = t > (p.shownTier ?? 0);
+    p.shownTier = t;
+    $("lv" + n).innerHTML = `<span style="color:var(--gold)">${stars(t)}</span> ${levelName(t)}`;
     $("pl" + n).classList.toggle("turn", bidding && G.turn === i);
     $("pl" + n).classList.toggle("lead", bidding && G.leader === i);
-    $("scene" + n).innerHTML = renderScene(G.scKey, p.items, "s" + n, G.newIdx[i]);
+    $("scene" + n).innerHTML = renderScene(G.scKey, p.items, "s" + n, G.newIdx[i], up);
   });
   if (!bidding) {
     $("resEmo").textContent = G.last.emo; $("resMsg").innerHTML = G.last.msg; $("resDetail").textContent = G.last.detail;
@@ -654,8 +798,8 @@ function finish(silent) {
   G.players.forEach((p, i) => {
     const col = $("fc" + (i + 1));
     col.className = "fcol" + (w === i ? " win" : "");
-    col.innerHTML = `<div class="fhead"><b style="color:var(--p${i + 1})">${esc(p.name)} · ${levelName(quality(p.items))}</b><span class="score">${total(p)}p</span></div>
-      ${renderScene(G.scKey, p.items, "f" + (i + 1))}
+    col.innerHTML = `<div class="fhead"><b style="color:var(--p${i + 1})">${esc(p.name)} · ${levelName(tierOf(p.items))}</b><span class="score">${total(p)}p</span></div>
+      <div class="ba"><div class="before"><span>Înainte</span>${renderScene(G.scKey, [], "b" + (i + 1))}<div class="arrow">➜</div><span class="after">După</span></div>${renderScene(G.scKey, p.items, "f" + (i + 1))}</div>
       <div class="lines">${p.items.map((x) => `<span>${x.emo} ${esc(x.name)} · ${x.pts}p</span>`).join("")}<span>💰 ${p.money} rămași · ${bonus(p)}p</span></div>`;
   });
   $("vote1").textContent = `Vot ${G.players[0].name}`;
