@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sala – Upper / Lower</title>
+<meta name="theme-color" content="#eef0f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sala">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Culorile zilelor vin de la discurile de concurs: albastru = 20 kg, roșu = 25 kg */
+:root{color-scheme:light dark;--bg:#eef0f1;--card:#fff;--field:#f1f3f4;--ink:#15191c;--mut:#5a646b;--line:#d5dadd;--up:#1a56c4;--low:#c0282d;--good:#12703a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2327;--field:#2a3136;--ink:#f1f3f4;--mut:#a0abb2;--line:#353d43;--up:#7eaaff;--low:#ff8583;--good:#62d08f;--on:#14171a}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+body.up{--acc:var(--up)}body.low{--acc:var(--low)}
+main{max-width:560px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:800}
+h2{font-size:18px;line-height:1.25;margin:0;font-weight:700}
+p{margin:0}.mut{color:var(--mut);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.link{background:none;border:0;padding:0 10px;margin-right:-10px;min-height:44px;color:var(--acc);font-weight:600;white-space:nowrap}
+.days{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:16px 0}
+.day{min-height:54px;border:2px solid transparent;border-radius:10px;background:var(--card);font-weight:700;padding:4px 0;line-height:1.2}
+.day small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
+.day[aria-pressed=true]{background:var(--acc);color:var(--on)}.day[aria-pressed=true] small{color:inherit}
+.day.next:not([aria-pressed=true]){border-color:var(--line)}
+.note{background:var(--card);border-left:4px solid var(--acc);border-radius:0 10px 10px 0;padding:12px 14px;margin:0 0 12px}
+.ex{background:var(--card);border-radius:14px;padding:8px 14px 14px;margin-bottom:10px}
+.ex header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 68px 82px 48px;gap:8px;align-items:center;margin-top:8px}
+.head{font-size:13px;color:var(--mut);margin-top:0}.head span:nth-child(n+2){text-align:center}
+.prev b{font-weight:600;white-space:nowrap}.delta{display:block;font-size:13px;color:var(--mut);min-height:18px}
+.delta.good{color:var(--good);font-weight:700}
+.row input{width:100%;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--field);text-align:center;font-size:20px;font-weight:700;padding:0}
+.row input::placeholder{color:var(--mut);opacity:.7;font-weight:400}
+.same{height:48px;border-radius:10px;border:1px solid var(--line);background:none;font-size:20px;font-weight:700;padding:0}
+.same.done{background:var(--good);border-color:var(--good);color:var(--on);opacity:1}
+.same:disabled:not(.done){opacity:.35}
+.main{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-weight:700;font-size:18px;margin-top:8px}
+.second{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:none;font-weight:600;margin-top:10px;padding:8px}
+.item{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.item div:last-child{text-align:right}
+details{background:var(--card);border-radius:12px;margin-bottom:8px;padding:0 14px}
+summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none}
+summary::-webkit-details-marker{display:none}
+details .item{font-size:15px;padding:8px 0}
+.acts{display:flex;gap:10px;padding-bottom:14px}
+.chart{background:var(--card);border-radius:14px;padding:14px;margin:16px 0}
+.chart svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+.chart text{fill:var(--mut);font-size:12px}
+.read{min-height:22px;font-weight:600}
+section:not(.ex) h2{margin:24px 0 8px}
+</style>
+</head>
+<body class="up">
+<main id="app"></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+'use strict';
+const UPPER=[['inclinat','Împins înclinat'],['orizontal','Împins orizontal'],['tbar','Ramat T-bar'],['tractiuni','Tracțiuni plan frontal/sagital'],['laterale','Ridicări laterale'],['inverse','Fluturări inverse'],['biceps','Flexii biceps'],['triceps','Extensii triceps']];
+const LOWER=[['rdl','RDL'],['femural','Flexii biceps femural'],['genoflexiuni','Genuflexiuni'],['extensii','Extensii'],['abductii','Abducții'],['gambe','Gambe'],['hiper','Hiperextensii']];
+const SETS=2, KEY='sala-v1';
+const exs=slot=>slot%2?LOWER:UPPER;
+const NAMES=Object.fromEntries([...UPPER,...LOWER]);
+const slotName=s=>(s%2?'Lower ':'Upper ')+(Math.floor(s/2)+1);
+const app=document.getElementById('app'), file=document.getElementById('file');
+
+/* sessions: [{id,slot,date,sets:{ex:[{r,k}|null,...]}}]; drafts: {slot:{date,sets:{ex:[{r:'',k:''}]},editId?}} */
+let db={sessions:[],drafts:{}};
+let loadError=false;
+try{const raw=localStorage.getItem(KEY);if(raw)db=clean(JSON.parse(raw))}catch(e){loadError=true}
+let slot=nextSlot(), note='';
+const open=Object.keys(db.drafts).map(Number).sort((a,b)=>db.drafts[b].date-db.drafts[a].date)[0];
+if(open!==undefined)slot=open;
+
+function clean(d){
+  if(!d||!Array.isArray(d.sessions))throw new Error('format');
+  const okSlot=s=>Number.isInteger(s)&&s>=0&&s<6;
+  const sessions=d.sessions.filter(s=>s&&okSlot(s.slot)&&Number.isFinite(s.date)&&s.sets).map(s=>{
+    const sets={};
+    for(const [id] of exs(s.slot)){
+      const a=Array.isArray(s.sets[id])?s.sets[id]:[];
+      const v=Array.from({length:SETS},(_,i)=>a[i]&&a[i].r>0&&a[i].k>=0?{r:+a[i].r,k:+a[i].k}:null);
+      if(v.some(Boolean))sets[id]=v;
+    }
+    return {id:String(s.id),slot:s.slot,date:s.date,sets};
+  }).sort((a,b)=>a.date-b.date);
+  const drafts={};
+  for(const [s,x] of Object.entries(d.drafts||{}))if(okSlot(+s)&&x&&x.sets&&Number.isFinite(x.date))drafts[s]=x;
+  return {sessions,drafts};
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(db));return true}
+  catch(e){alert('Nu am putut salva pe telefon. Verifică spațiul liber și că nu ești în modul privat.');return false}
+}
+function nextSlot(){const l=db.sessions.at(-1);return l?(l.slot+1)%6:0}
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return Number.isFinite(n)?n:null};
+const fmt=n=>n.toLocaleString('ro-RO',{maximumFractionDigits:2,useGrouping:false});
+const day=(t,y)=>new Date(t).toLocaleDateString('ro-RO',{day:'numeric',month:'short',...(y?{year:'numeric'}:{})});
+const show=s=>s?`${s.r} × ${s.k?fmt(s.k)+' kg':'fără kg'}`:'–';
+const blank=()=>Array.from({length:SETS},()=>({r:'',k:''}));
+
+/* Ultima dată când s-a făcut exercițiul, înainte de sesiunea curentă */
+function prevOf(id){
+  const e=db.drafts[slot]?.editId, cur=e&&db.sessions.find(s=>s.id===e);
+  return db.sessions.findLast(s=>s.sets[id]&&(!cur||s.id!==e&&s.date<cur.date))||null;
+}
+function compare(now,old){
+  if(!now||!old)return null;
+  const dk=Math.round((now.k-old.k)*100)/100, dr=now.r-old.r;
+  if(!dk&&!dr)return {t:'la fel',good:false,up:0};
+  const part=(d,u)=>d?(d>0?'+':'−')+fmt(Math.abs(d))+u:'';
+  const up=dk>0||(!dk&&dr>0);
+  return {t:(up?'↑ ':'↓ ')+[part(dk,' kg'),part(dr,' rep')].filter(Boolean).join(', '),good:up,up:up?1:-1};
+}
+function el(tag,props={},...kids){
+  const n=document.createElement(tag);
+  for(const [k,v] of Object.entries(props)){
+    if(k==='class')n.className=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);
+    else if(typeof v==='boolean')n[k]=v;else if(v!=null)n.setAttribute(k,v);
+  }
+  n.append(...kids.filter(k=>k!=null));return n;
+}
+function screen(accSlot,...kids){document.body.className=accSlot%2?'low':'up';app.replaceChildren(...kids.filter(Boolean))}
+const go=(view,...a)=>{view(...a);scrollTo(0,0)};
+
+/* ---------- Antrenament ---------- */
+function home(){
+  const d=db.drafts[slot], editing=d?.editId, last=db.sessions.at(-1);
+  const days=el('nav',{class:'days','aria-label':'Alege ziua'},...[0,1,2,3,4,5].map(s=>{
+    const done=last&&last.slot<5&&s<=last.slot;
+    return el('button',{class:'day'+(s===nextSlot()?' next':''),'aria-pressed':String(s===slot),'aria-label':slotName(s)+(done?', făcut':''),
+      onclick:()=>{slot=s;note='';home()}},(s%2?'L':'U')+(Math.floor(s/2)+1),el('small',{},done?'✓ făcut':'Ziua '+(s+1)));
+  }));
+  const msg=loadError?'Datele salvate nu au putut fi citite. Dacă ai o copie de rezervă, importă din Istoric.':note;
+  screen(slot,
+    el('div',{class:'top'},el('div',{},el('h1',{},slotName(slot)),
+      el('p',{class:'mut'},editing?'Corectezi antrenamentul din '+day(d.date,true):d?'Început '+day(d.date):slot===nextSlot()?'Urmează acum':'Altă zi decât cea la rând')),
+      el('button',{class:'link',onclick:()=>go(history)},'Istoric')),
+    days, msg?el('p',{class:'note',role:'status'},msg):null,
+    ...exs(slot).map(card),
+    el('button',{class:'main',onclick:finish},editing?'Salvează corectura':'Termină și salvează'),
+    d?el('button',{class:'second',onclick:()=>{
+      if(confirm(editing?'Renunți la corectură? Antrenamentul rămâne cum era.':'Ștergi ce ai completat azi la '+slotName(slot)+'?')){delete db.drafts[slot];save();home()}
+    }},editing?'Renunță la corectură':'Golește antrenamentul'):null);
+}
+function card([id,name]){
+  const prev=prevOf(id), old=prev?prev.sets[id]:[];
+  return el('section',{class:'ex'},
+    el('header',{},el('h2',{},name),el('button',{class:'link',onclick:()=>go(progress,id),'aria-label':'Progres la '+name},'Progres')),
+    el('div',{class:'row head','aria-hidden':'true'},el('span',{},prev?'Pe '+day(prev.date):'Prima dată'),el('span',{},'Repetări'),el('span',{},'Kg'),el('span',{},'')),
+    ...Array.from({length:SETS},(_,i)=>setRow(id,name,i,old[i]||null)));
+}
+function setRow(id,name,i,old){
+  const val=()=>db.drafts[slot]?.sets[id]?.[i]||{r:'',k:''};
+  const field=(f,label,mode)=>el('input',{type:'text',inputmode:mode,autocomplete:'off',maxlength:6,value:val()[f],
+    placeholder:old?(f==='r'?old.r:fmt(old.k)):'0','aria-label':`${name}, seria ${i+1}, ${label}`,
+    onfocus:e=>e.target.select(),
+    oninput:e=>{let v=e.target.value.replace(f==='r'?/\D/g:/[^\d.,]/g,'');if(v!==e.target.value)e.target.value=v;put(f,v)},
+    onchange:()=>{if(f==='r'&&num(val().r)&&val().k===''&&old){put('k',fmt(old.k));k.value=val().k}},
+    onkeydown:e=>{if(e.key==='Enter'){const a=[...app.querySelectorAll('.row input')];(a[a.indexOf(e.target)+1]||e.target).focus()}}});
+  const put=(f,v)=>{
+    const d=db.drafts[slot]??={date:Date.now(),sets:{}};
+    (d.sets[id]??=blank())[i][f]=v;save();paint();
+  };
+  const r=field('r','repetări','numeric'), k=field('k','kilograme','decimal');
+  const delta=el('span',{class:'delta'});
+  const btn=el('button',{class:'same',onclick:()=>{
+    if(val().r==='')put('r',String(old.r));
+    if(val().k==='')put('k',fmt(old.k));
+    r.value=val().r;k.value=val().k;
+  }});
+  function paint(){
+    const now=parse(val()), c=compare(now,old);
+    delta.textContent=c?c.t:old?'Seria '+(i+1):'';delta.className='delta'+(c?.good?' good':'');
+    btn.textContent=now?'✓':'=';btn.className='same'+(now?' done':'');btn.disabled=!!now||!old;
+    btn.setAttribute('aria-label',now?`Seria ${i+1} completată`:`Seria ${i+1} la fel ca data trecută`);
+  }
+  paint();
+  return el('div',{class:'row'},el('div',{class:'prev'},el('b',{},old?show(old):'Seria '+(i+1)),delta),r,k,btn);
+}
+function parse(v){const r=num(v.r);return r>0?{r,k:num(v.k)??0}:null}
+
+function finish(){
+  const d=db.drafts[slot], sets={};let n=0,better=0,cmp=0,loose=0;
+  for(const [id] of exs(slot)){
+    const a=(d?.sets[id]||blank()).map(v=>{const p=parse(v);if(!p&&v.k!=='')loose++;return p}), old=prevOf(id)?.sets[id];
+    a.forEach((v,i)=>{if(v)n++;const c=compare(v,old?.[i]);if(c){cmp++;if(c.up>0)better++}});
+    if(a.some(Boolean))sets[id]=a;
+  }
+  const total=exs(slot).length*SETS;
+  if(!n){note='Completează repetările la cel puțin o serie, apoi salvează.';home();scrollTo(0,0);return}
+  if(n<total&&!confirm(`Ai completat ${n} din ${total} serii.`+(loose?` La ${loose} ai scris doar kilogramele și nu se salvează.`:'')+' Salvezi așa?'))return;
+  const before=JSON.stringify(db);
+  if(d.editId){const s=db.sessions.find(s=>s.id===d.editId);if(s)s.sets=sets;else db.sessions.push({id:d.editId,slot,date:d.date,sets})}
+  else db.sessions.push({id:Date.now().toString(36),slot,date:d.date,sets});
+  db.sessions.sort((a,b)=>a.date-b.date);
+  const was=slotName(slot);delete db.drafts[slot];
+  if(!save()){db=JSON.parse(before);return}
+  navigator.storage?.persist?.().catch(()=>{});
+  loadError=false;
+  note=was+' salvat. '+(cmp?`Mai bine ca data trecută la ${better} din ${cmp} serii.`:'Data viitoare vezi aici comparația.');
+  slot=nextSlot();home();scrollTo(0,0);
+}
+
+/* ---------- Istoric ---------- */
+const back=()=>el('button',{class:'link',onclick:()=>go(home)},'Înapoi');
+function history(msg){
+  const list=[...db.sessions].reverse();
+  screen(slot,el('div',{class:'top'},el('h1',{},'Istoric'),back()),
+    typeof msg==='string'?el('p',{class:'note',role:'status'},msg):null,
+    el('p',{class:'mut',style:'margin:8px 0 16px'},list.length?(list.length===1?'1 antrenament salvat':list.length+' antrenamente salvate'):'Primul antrenament salvat apare aici.'),
+    ...list.map(s=>el('details',{},el('summary',{},el('span',{},slotName(s.slot)),el('span',{class:'mut'},day(s.date,true))),
+      ...exs(s.slot).filter(([id])=>s.sets[id]).map(([id,n])=>el('div',{class:'item'},el('div',{},n),el('div',{},...s.sets[id].map(v=>el('div',{},show(v)))))),
+      el('div',{class:'acts'},el('button',{class:'second',onclick:()=>edit(s)},'Corectează'),
+        el('button',{class:'second',onclick:()=>{if(confirm(`Ștergi ${slotName(s.slot)} din ${day(s.date,true)}? Nu se poate recupera.`)){
+          db.sessions=db.sessions.filter(x=>x!==s);if(db.drafts[s.slot]?.editId===s.id)delete db.drafts[s.slot];save();history()}}},'Șterge'))))
+    ,el('section',{},el('h2',{},'Copie de rezervă'),
+      el('p',{class:'mut'},'Datele stau doar pe acest telefon. Descarcă din când în când o copie, mai ales înainte să schimbi telefonul.'),
+      el('button',{class:'second',onclick:exportData},'Descarcă o copie'),
+      el('button',{class:'second',onclick:()=>file.click()},'Importă o copie')));
+}
+function edit(s){
+  if(db.drafts[s.slot]&&!confirm(`Ai deja un ${slotName(s.slot)} început și nesalvat. Îl înlocuiești cu cel din ${day(s.date)}?`))return;
+  const sets={};
+  for(const [id,a] of Object.entries(s.sets))sets[id]=a.map(v=>v?{r:String(v.r),k:fmt(v.k)}:{r:'',k:''});
+  db.drafts[s.slot]={date:s.date,sets,editId:s.id};slot=s.slot;note='';save();go(home);
+}
+function exportData(){
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),download:`sala-${new Date().toISOString().slice(0,10)}.json`});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+file.addEventListener('change',async()=>{
+  const f=file.files[0];file.value='';if(!f)return;
+  let d;try{d=clean(JSON.parse(await f.text()))}catch(e){history('Fișierul nu e o copie făcută din Sala. Nimic nu s-a schimbat.');return}
+  if(!confirm(`Copia are ${d.sessions.length} antrenamente. Înlocuiește cele ${db.sessions.length} de pe telefon?`))return;
+  const old=db;db=d;if(!save()){db=old;return}
+  loadError=false;slot=nextSlot();history('Copia a fost importată.');
+});
+
+/* ---------- Progres pe exercițiu ---------- */
+function progress(id){
+  const all=db.sessions.filter(s=>s.sets[id]), sets=s=>s.sets[id].filter(Boolean);
+  const weighted=all.some(s=>sets(s).some(v=>v.k>0));
+  const score=s=>Math.max(...sets(s).map(v=>weighted?(v.r===1?v.k:v.k*(1+v.r/30)):v.r));
+  const pts=all.slice(-20).map(s=>({s,v:Math.round(score(s)*10)/10}));
+  const unit=weighted?' kg':' rep';
+  screen(LOWER.some(e=>e[0]===id)?1:0,
+    el('div',{class:'top'},el('h1',{},NAMES[id]),back()),
+    pts.length>1?chart(pts,unit,weighted):el('p',{class:'note',style:'margin-top:16px'},all.length?'Graficul apare după al doilea antrenament.':'Încă nu ai salvat exercițiul ăsta.'),
+    ...[...all].reverse().map((s,j,a)=>{
+      const old=a[j+1]?.sets[id];
+      return el('div',{class:'item'},el('div',{},slotName(s.slot),el('div',{class:'mut'},day(s.date,true))),
+        el('div',{},...s.sets[id].map((v,i)=>{const c=compare(v,old?.[i]);return el('div',{},show(v),c?el('span',{class:'delta'+(c.good?' good':'')},c.t):null)})));
+    }));
+}
+function chart(pts,unit,weighted){
+  const W=340,H=170,L=38,R=10,T=10,B=24,vs=pts.map(p=>p.v);
+  let lo=Math.min(...vs),hi=Math.max(...vs);const pad=Math.max((hi-lo)*.15,1);lo=Math.max(0,Math.floor(lo-pad));hi=Math.ceil(hi+pad);
+  const t0=pts[0].s.date,t1=pts.at(-1).s.date;
+  const x=(p,i)=>L+(t1>t0?(p.s.date-t0)/(t1-t0):i/(pts.length-1))*(W-L-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const S=(t,a,txt)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)n.setAttribute(k,a[k]);if(txt)n.textContent=txt;return n};
+  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Evoluție; valorile sunt în lista de mai jos'});
+  for(const v of [lo,(lo+hi)/2,hi])svg.append(S('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)'}),S('text',{x:L-6,y:y(v)+4,'text-anchor':'end'},fmt(v)));
+  svg.append(S('text',{x:L,y:H-4},day(t0)),S('text',{x:W-R,y:H-4,'text-anchor':'end'},day(t1)));
+  svg.append(S('polyline',{points:pts.map((p,i)=>x(p,i)+','+y(p.v)).join(' '),fill:'none',stroke:'var(--acc)','stroke-width':2,'stroke-linejoin':'round'}));
+  const dots=pts.map((p,i)=>S('circle',{cx:x(p,i),cy:y(p.v),r:4,fill:'var(--acc)',stroke:'var(--card)','stroke-width':2}));svg.append(...dots);
+  const read=el('p',{class:'read','aria-live':'polite'});
+  const pick=i=>{dots.forEach((d,j)=>d.setAttribute('r',i===j?7:4));read.textContent=`${day(pts[i].s.date,true)}: ${fmt(pts[i].v)}${unit}`};
+  const at=e=>{const b=svg.getBoundingClientRect(),q=(e.clientX-b.left)/b.width*W;let m=0;pts.forEach((p,i)=>{if(Math.abs(x(p,i)-q)<Math.abs(x(pts[m],m)-q))m=i});pick(m)};
+  svg.addEventListener('pointermove',at);svg.addEventListener('pointerdown',at);pick(pts.length-1);
+  return el('div',{class:'chart'},el('h2',{},weighted?'Forța estimată':'Cele mai multe repetări'),read,svg,
+    weighted?el('p',{class:'mut',style:'margin-top:8px'},'Cât ai putea ridica o singură dată, calculat din cea mai bună serie. Așa contează și kilogramele, și repetările.'):null);
+}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
